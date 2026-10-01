@@ -1,3 +1,5 @@
+import 'package:flutter/widgets.dart';
+
 enum MediaType { image, video }
 
 /// Anything that can be opened in the detail viewer and favorited.
@@ -138,5 +140,5 @@ class AppNotification {
   final String title;
   final String body;
   final String ago;
-  final int icon; // code point of a Material icon
+  final IconData icon;
 }

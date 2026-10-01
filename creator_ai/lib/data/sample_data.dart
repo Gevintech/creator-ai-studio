@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import 'models.dart';
 
 class Assets {
@@ -106,18 +108,18 @@ const sampleNotifications = <AppNotification>[
     title: 'Your video is ready',
     body: '"Walking Into The Amber Eclipse" finished rendering in HD.',
     ago: '2m',
-    icon: 0xe04b, // videocam
+    icon: Icons.videocam_rounded,
   ),
   AppNotification(
     title: 'New style unlocked',
     body: 'Try the new Cinematic Film preset in the Image Studio.',
     ago: '1h',
-    icon: 0xe0b0, // auto_awesome-like
+    icon: Icons.auto_awesome_rounded,
   ),
   AppNotification(
     title: 'Weekly credits added',
     body: '+40 credits were added to your account.',
     ago: '1d',
-    icon: 0xe25a,
+    icon: Icons.bolt_rounded,
   ),
 ];
