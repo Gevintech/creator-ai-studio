@@ -41,7 +41,7 @@ class MediaCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Hero(tag: 'media-${media.id}', child: Image.asset(media.asset, fit: BoxFit.cover)),
+                Image.asset(media.asset, fit: BoxFit.cover),
                 const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(

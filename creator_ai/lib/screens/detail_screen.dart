@@ -50,13 +50,10 @@ class _DetailScreenState extends State<DetailScreen> {
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
-                        Hero(
-                          tag: 'media-${media.id}',
-                          child: AnimatedScale(
-                            scale: _playing ? 1.08 : 1,
-                            duration: const Duration(seconds: 6),
-                            child: Image.asset(media.asset, fit: BoxFit.cover),
-                          ),
+                        AnimatedScale(
+                          scale: _playing ? 1.08 : 1,
+                          duration: const Duration(seconds: 6),
+                          child: Image.asset(media.asset, fit: BoxFit.cover),
                         ),
                         if (isVideo)
                           Center(

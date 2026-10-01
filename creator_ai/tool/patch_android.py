@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Prepares the generated Android project for Google Play.
+
+Run from the creator_ai/ folder after `flutter create --platforms android .`:
+  - sets the app name shown on the phone to "Creator Ai"
+  - sets the Play Store application id
+  - adds the INTERNET permission to release builds
+  - signs release builds with android/key.properties when it exists
+"""
+import pathlib
+import re
+import sys
+
+APP_LABEL = "Creator Ai"
+APPLICATION_ID = "com.creatorai.app"
+
+root = pathlib.Path(__file__).resolve().parent.parent
+android = root / "android"
+if not android.exists():
+    sys.exit("android/ folder not found - run `flutter create --platforms android .` first")
+
+# ---------- AndroidManifest.xml ----------
+manifest_path = android / "app" / "src" / "main" / "AndroidManifest.xml"
+manifest = manifest_path.read_text()
+manifest = re.sub(r'android:label="[^"]*"', f'android:label="{APP_LABEL}"', manifest, count=1)
+if "android.permission.INTERNET" not in manifest:
+    manifest = re.sub(
+        r"(<manifest[^>]*>)",
+        r'\1\n    <uses-permission android:name="android.permission.INTERNET"/>',
+        manifest,
+        count=1,
+    )
+manifest_path.write_text(manifest)
+print("Manifest patched")
+
+# ---------- app/build.gradle(.kts) ----------
+kts = android / "app" / "build.gradle.kts"
+groovy = android / "app" / "build.gradle"
+
+if kts.exists():
+    g = kts.read_text()
+    g = re.sub(r'applicationId\s*=\s*"[^"]*"', f'applicationId = "{APPLICATION_ID}"', g)
+    if "keystoreProperties" not in g:
+        g = "import java.io.FileInputStream\nimport java.util.Properties\n\n" + g
+        g = g.replace(
+            "android {",
+            'val keystoreProperties = Properties()\n'
+            'val keystorePropertiesFile = rootProject.file("key.properties")\n'
+            "if (keystorePropertiesFile.exists()) {\n"
+            "    keystoreProperties.load(FileInputStream(keystorePropertiesFile))\n"
+            "}\n\n"
+            "android {",
+            1,
+        )
+        g = g.replace(
+            "    buildTypes {",
+            "    signingConfigs {\n"
+            '        create("release") {\n'
+            "            if (keystorePropertiesFile.exists()) {\n"
+            '                keyAlias = keystoreProperties["keyAlias"] as String\n'
+            '                keyPassword = keystoreProperties["keyPassword"] as String\n'
+            '                storeFile = file(keystoreProperties["storeFile"] as String)\n'
+            '                storePassword = keystoreProperties["storePassword"] as String\n'
+            "            }\n"
+            "        }\n"
+            "    }\n\n"
+            "    buildTypes {",
+            1,
+        )
+        g = g.replace(
+            'signingConfig = signingConfigs.getByName("debug")',
+            'signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") '
+            'else signingConfigs.getByName("debug")',
+        )
+    kts.write_text(g)
+    print("build.gradle.kts patched")
+elif groovy.exists():
+    g = groovy.read_text()
+    g = re.sub(r'applicationId\s*=?\s*"[^"]*"', f'applicationId = "{APPLICATION_ID}"', g)
+    if "keystoreProperties" not in g:
+        g = g.replace(
+            "android {",
+            "def keystoreProperties = new Properties()\n"
+            "def keystorePropertiesFile = rootProject.file('key.properties')\n"
+            "if (keystorePropertiesFile.exists()) {\n"
+            "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n"
+            "}\n\n"
+            "android {",
+            1,
+        )
+        g = g.replace(
+            "    buildTypes {",
+            "    signingConfigs {\n"
+            "        release {\n"
+            "            if (keystorePropertiesFile.exists()) {\n"
+            "                keyAlias keystoreProperties['keyAlias']\n"
+            "                keyPassword keystoreProperties['keyPassword']\n"
+            "                storeFile file(keystoreProperties['storeFile'])\n"
+            "                storePassword keystoreProperties['storePassword']\n"
+            "            }\n"
+            "        }\n"
+            "    }\n\n"
+            "    buildTypes {",
+            1,
+        )
+        g = re.sub(
+            r"signingConfig\s*=?\s*signingConfigs\.debug",
+            "signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug",
+            g,
+        )
+    groovy.write_text(g)
+    print("build.gradle patched")
+else:
+    sys.exit("No app build.gradle found")
