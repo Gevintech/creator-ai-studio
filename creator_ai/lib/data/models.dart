@@ -1,0 +1,144 @@
+import 'package:flutter/widgets.dart';
+
+enum MediaType { image, video }
+
+/// Anything that can be opened in the detail viewer and favorited.
+class MediaRef {
+  const MediaRef({
+    required this.id,
+    required this.title,
+    required this.prompt,
+    required this.asset,
+    required this.type,
+    this.subtitle = '',
+  });
+
+  final String id;
+  final String title;
+  final String prompt;
+  final String asset;
+  final MediaType type;
+  final String subtitle;
+}
+
+class FeedItem {
+  const FeedItem({
+    required this.id,
+    required this.title,
+    required this.category,
+    required this.asset,
+    required this.type,
+    required this.author,
+    required this.prompt,
+    this.duration = '',
+  });
+
+  final String id;
+  final String title;
+  final String category;
+  final String asset;
+  final MediaType type;
+  final String author;
+  final String prompt;
+  final String duration;
+
+  MediaRef toRef() => MediaRef(
+        id: id,
+        title: title,
+        prompt: prompt,
+        asset: asset,
+        type: type,
+        subtitle: 'by $author',
+      );
+}
+
+class Creation {
+  const Creation({
+    required this.id,
+    required this.type,
+    required this.prompt,
+    required this.style,
+    required this.asset,
+    required this.aspect,
+    required this.createdAt,
+  });
+
+  final String id;
+  final MediaType type;
+  final String prompt;
+  final String style;
+  final String asset;
+  final String aspect;
+  final DateTime createdAt;
+
+  MediaRef toRef() => MediaRef(
+        id: id,
+        title: prompt.isEmpty ? style : prompt,
+        prompt: prompt,
+        asset: asset,
+        type: type,
+        subtitle: '$style  ·  $aspect',
+      );
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'type': type.name,
+        'prompt': prompt,
+        'style': style,
+        'asset': asset,
+        'aspect': aspect,
+        'createdAt': createdAt.toIso8601String(),
+      };
+
+  factory Creation.fromJson(Map<String, dynamic> json) => Creation(
+        id: json['id'] as String,
+        type: json['type'] == 'video' ? MediaType.video : MediaType.image,
+        prompt: (json['prompt'] ?? '') as String,
+        style: (json['style'] ?? '') as String,
+        asset: json['asset'] as String,
+        aspect: (json['aspect'] ?? '1:1') as String,
+        createdAt: DateTime.tryParse((json['createdAt'] ?? '') as String) ?? DateTime.now(),
+      );
+}
+
+class ChatMessage {
+  const ChatMessage({required this.fromUser, required this.text, required this.time});
+
+  final bool fromUser;
+  final String text;
+  final DateTime time;
+
+  /// Extracts a ready-to-use prompt from assistant replies ("Prompt: ...").
+  String? get suggestedPrompt {
+    if (fromUser) return null;
+    for (final line in text.split('\n')) {
+      final trimmed = line.trim();
+      if (trimmed.toLowerCase().startsWith('prompt:')) {
+        final value = trimmed.substring(7).trim();
+        if (value.isNotEmpty) return value;
+      }
+    }
+    return null;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'fromUser': fromUser,
+        'text': text,
+        'time': time.toIso8601String(),
+      };
+
+  factory ChatMessage.fromJson(Map<String, dynamic> json) => ChatMessage(
+        fromUser: json['fromUser'] == true,
+        text: (json['text'] ?? '') as String,
+        time: DateTime.tryParse((json['time'] ?? '') as String) ?? DateTime.now(),
+      );
+}
+
+class AppNotification {
+  const AppNotification({required this.title, required this.body, required this.ago, required this.icon});
+
+  final String title;
+  final String body;
+  final String ago;
+  final IconData icon;
+}
