@@ -1,0 +1,271 @@
+import 'package:flutter/material.dart';
+
+import '../state/app_state.dart';
+import '../theme/app_theme.dart';
+import '../widgets/common.dart';
+import 'onboarding_screen.dart';
+
+class ProfileScreen extends StatelessWidget {
+  const ProfileScreen({super.key});
+
+  Future<void> _editName(BuildContext context, AppState state) async {
+    final controller = TextEditingController(text: state.userName);
+    final name = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: AppColors.surfaceHigh,
+        title: const Text('Your name'),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'Enter your name'),
+          onSubmitted: (v) => Navigator.pop(c, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, controller.text), child: const Text('Save')),
+        ],
+      ),
+    );
+    if (name != null) await state.setName(name);
+  }
+
+  void _info(BuildContext context, String title, String body) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: AppColors.surfaceHigh,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (c) => Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 36),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 12),
+            Text(body, style: const TextStyle(color: AppColors.muted, height: 1.5)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    return Scaffold(
+      body: AppBackdrop(
+        child: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            children: [
+              TopBar(title: 'Profile', onBack: () => Navigator.of(context).pop()),
+              const SizedBox(height: 20),
+              Center(child: UserAvatar(name: state.userName, size: 96)),
+              const SizedBox(height: 14),
+              Center(
+                child: GestureDetector(
+                  onTap: () => _editName(context, state),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(state.userName, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                      const SizedBox(width: 6),
+                      const Icon(Icons.edit_rounded, size: 18, color: AppColors.amberLight),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Center(
+                child: Text(
+                  '${state.creations.length} creations',
+                  style: const TextStyle(color: AppColors.muted),
+                ),
+              ),
+              const SizedBox(height: 24),
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(28),
+                  gradient: AppColors.amberGradient,
+                  boxShadow: [BoxShadow(color: AppColors.amber.withValues(alpha: 0.3), blurRadius: 30)],
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Credits', style: TextStyle(color: Colors.white70, fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 4),
+                          Text(
+                            '${state.credits}',
+                            style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800),
+                          ),
+                          const Text('Free plan', style: TextStyle(color: Colors.white70)),
+                        ],
+                      ),
+                    ),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: AppColors.burnt,
+                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                      ),
+                      onPressed: () => _info(
+                        context,
+                        'Creator Ai Pro',
+                        'Unlimited HD videos, faster generation and priority access to new models. '
+                            'Subscriptions will be available through Google Play soon.',
+                      ),
+                      child: const Text('Go Pro', style: TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 24),
+              const _Group('Preferences'),
+              GlassPanel(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  children: [
+                    _SwitchRow(
+                      icon: Icons.hd_rounded,
+                      label: 'HD exports',
+                      value: state.hdExports,
+                      onChanged: state.setHdExports,
+                    ),
+                    _SwitchRow(
+                      icon: Icons.photo_library_outlined,
+                      label: 'Save to gallery automatically',
+                      value: state.saveToGallery,
+                      onChanged: state.setSaveToGallery,
+                    ),
+                    _SwitchRow(
+                      icon: Icons.notifications_none_rounded,
+                      label: 'Notifications',
+                      value: state.notifications,
+                      onChanged: state.setNotifications,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+              const _Group('Support'),
+              GlassPanel(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  children: [
+                    _LinkRow(
+                      icon: Icons.privacy_tip_outlined,
+                      label: 'Privacy policy',
+                      onTap: () => _info(
+                        context,
+                        'Privacy policy',
+                        'Your chats, creations and settings are stored only on this device. '
+                            'Nothing is uploaded until you choose to share it.',
+                      ),
+                    ),
+                    _LinkRow(
+                      icon: Icons.description_outlined,
+                      label: 'Terms of use',
+                      onTap: () => _info(
+                        context,
+                        'Terms of use',
+                        'Use Creator Ai responsibly. Do not create content that is illegal, hateful or infringes on the rights of others.',
+                      ),
+                    ),
+                    _LinkRow(
+                      icon: Icons.forum_outlined,
+                      label: 'Clear chat history',
+                      onTap: () async {
+                        await state.clearChat();
+                        if (context.mounted) showToast(context, 'Chat history cleared');
+                      },
+                    ),
+                    _LinkRow(
+                      icon: Icons.replay_rounded,
+                      label: 'Replay intro',
+                      onTap: () async {
+                        final nav = Navigator.of(context);
+                        await state.resetOnboarding();
+                        nav.pushAndRemoveUntil(
+                          MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+                          (_) => false,
+                        );
+                      },
+                    ),
+                    _LinkRow(
+                      icon: Icons.info_outline_rounded,
+                      label: 'About Creator Ai',
+                      trailing: 'v1.0.0',
+                      onTap: () => _info(
+                        context,
+                        'Creator Ai',
+                        'Create cinematic AI images and videos, and brainstorm with your creative assistant.',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Group extends StatelessWidget {
+  const _Group(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 6, bottom: 10),
+      child: Text(text, style: const TextStyle(color: AppColors.muted, fontWeight: FontWeight.w700)),
+    );
+  }
+}
+
+class _SwitchRow extends StatelessWidget {
+  const _SwitchRow({required this.icon, required this.label, required this.value, required this.onChanged});
+
+  final IconData icon;
+  final String label;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon, color: AppColors.amberLight),
+      title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      trailing: Switch(value: value, onChanged: onChanged),
+      onTap: () => onChanged(!value),
+    );
+  }
+}
+
+class _LinkRow extends StatelessWidget {
+  const _LinkRow({required this.icon, required this.label, required this.onTap, this.trailing});
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final String? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon, color: AppColors.amberLight),
+      title: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      trailing: trailing != null
+          ? Text(trailing!, style: const TextStyle(color: AppColors.muted))
+          : const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+      onTap: onTap,
+    );
+  }
+}
