@@ -1,0 +1,46 @@
+import 'package:flutter/material.dart';
+
+import '../state/app_state.dart';
+import '../widgets/bottom_nav.dart';
+import 'chat_screen.dart';
+import 'generate_image_screen.dart';
+import 'generate_video_screen.dart';
+import 'home_screen.dart';
+import 'library_screen.dart';
+
+/// Main app frame: five tabs behind the floating amber navigation.
+class ShellScreen extends StatelessWidget {
+  const ShellScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = AppScope.of(context);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+
+    return PopScope(
+      canPop: state.tabIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) state.setTab(0);
+      },
+      child: Scaffold(
+        extendBody: true,
+        body: IndexedStack(
+          index: state.tabIndex,
+          children: [
+            const HomeScreen(),
+            GenerateVideoScreen(onBack: () => state.setTab(0)),
+            const ChatScreen(),
+            GenerateImageScreen(onBack: () => state.setTab(0)),
+            const LibraryScreen(),
+          ],
+        ),
+        bottomNavigationBar: keyboardOpen
+            ? null
+            : CreatorBottomNav(index: state.tabIndex, onChanged: state.setTab),
+      ),
+    );
+  }
+}
+
+/// Space to leave at the bottom of scrolling content for the floating nav.
+double navClearance(BuildContext context) => 110 + MediaQuery.paddingOf(context).bottom;
