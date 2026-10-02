@@ -55,13 +55,22 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           const Row(
                             children: [
-                              Text('Creator Ai', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                              Flexible(
+                                child: Text(
+                                  'Creator Ai',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                                ),
+                              ),
                               SizedBox(width: 4),
                               Icon(Icons.local_fire_department_rounded, size: 16, color: AppColors.amberLight),
                             ],
                           ),
                           Text(
                             _greeting,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
                           ),
                         ],

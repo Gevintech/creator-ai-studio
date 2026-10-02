@@ -233,7 +233,7 @@ class _GenerateVideoScreenState extends State<GenerateVideoScreen> {
               children: [
                 AmberCircleButton(icon: Icons.eco_rounded, tooltip: 'Enhance prompt', onTap: _enhance),
                 const SizedBox(width: 14),
-                SparkleButton(label: 'Generate AI Video', loading: _generating, onTap: _generate),
+                Flexible(child: SparkleButton(label: 'Generate AI Video', loading: _generating, onTap: _generate)),
               ],
             ),
             const SizedBox(height: 8),

@@ -207,7 +207,7 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
               children: [
                 AmberCircleButton(icon: Icons.auto_fix_high_rounded, tooltip: 'Surprise me', onTap: _surprise),
                 const SizedBox(width: 14),
-                SparkleButton(label: 'Generate AI Image', loading: _generating, onTap: _generate),
+                Flexible(child: SparkleButton(label: 'Generate AI Image', loading: _generating, onTap: _generate)),
               ],
             ),
             const SizedBox(height: 8),
