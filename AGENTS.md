@@ -13,3 +13,4 @@
 - The product is the Flutter app in `creator_ai/`; the web template at the root is unused and must not be extended. Why: user is shipping a native Android app to Play Store, not a web app.
 - Android platform files are generated in CI (`flutter create` + `creator_ai/tool/patch_android.py`), not committed. Why: keeps Gradle/AGP versions matched to the CI Flutter version.
 - State lives in a single `AppState` ChangeNotifier exposed via `AppScope` and persisted with shared_preferences. Why: on-device storage only, no extra state packages.
+- Sign-in uses Firebase Auth (email/password) via `lib/services/auth_service.dart`, initialised from `lib/firebase_options.dart`; `AuthGate` is the app root. Why: real user accounts without a Gradle google-services plugin.

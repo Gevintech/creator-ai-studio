@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/auth_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
@@ -29,7 +30,12 @@ class ProfileScreen extends StatelessWidget {
         ],
       ),
     );
-    if (name != null) await state.setName(name);
+    if (name != null && name.trim().isNotEmpty) {
+      await state.setName(name);
+      try {
+        await AuthService.updateName(name);
+      } catch (_) {}
+    }
   }
 
   void _info(BuildContext context, String title, String body) {
@@ -52,9 +58,66 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  String? _email() {
+    try {
+      return AuthService.user?.email;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<String?> _askPassword(BuildContext context, String title, String action, {bool withNew = false}) async {
+    final current = TextEditingController();
+    final next = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: AppColors.surfaceHigh,
+        title: Text(title),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: current, obscureText: true, decoration: const InputDecoration(hintText: 'Current password')),
+          if (withNew) TextField(controller: next, obscureText: true, decoration: const InputDecoration(hintText: 'New password (6+ characters)')),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(c, withNew ? '${current.text}\u0000${next.text}' : current.text),
+            child: Text(action),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _changePassword(BuildContext context) async {
+    final r = await _askPassword(context, 'Change password', 'Update', withNew: true);
+    if (r == null || !context.mounted) return;
+    final parts = r.split('\u0000');
+    if (parts[1].length < 6) return showToast(context, 'New password needs at least 6 characters');
+    try {
+      await AuthService.changePassword(parts[0], parts[1]);
+      if (context.mounted) showToast(context, 'Password updated');
+    } on AuthFailure catch (e) {
+      if (context.mounted) showToast(context, e.message);
+    }
+  }
+
+  Future<void> _deleteAccount(BuildContext context, AppState state) async {
+    final pw = await _askPassword(context, 'Delete account?', 'Delete forever');
+    if (pw == null || !context.mounted) return;
+    try {
+      await AuthService.deleteAccount(pw);
+      await state.clearChat();
+      if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
+    } on AuthFailure catch (e) {
+      if (context.mounted) showToast(context, e.message);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final email = _email();
     return Scaffold(
       body: AppBackdrop(
         child: SafeArea(
@@ -81,7 +144,7 @@ class ProfileScreen extends StatelessWidget {
               const SizedBox(height: 4),
               Center(
                 child: Text(
-                  '${state.creations.length} creations',
+                  '${email != null ? '$email  ·  ' : ''}${state.creations.length} creations',
                   style: const TextStyle(color: AppColors.muted),
                 ),
               ),
@@ -152,6 +215,24 @@ class ProfileScreen extends StatelessWidget {
                     ),
                   ],
                 ),
+              ),
+              const SizedBox(height: 20),
+              const _Group('Account'),
+              GlassPanel(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(children: [
+                  _LinkRow(icon: Icons.badge_outlined, label: 'Edit name', onTap: () => _editName(context, state)),
+                  _LinkRow(icon: Icons.lock_reset_rounded, label: 'Change password', onTap: () => _changePassword(context)),
+                  _LinkRow(
+                    icon: Icons.logout_rounded,
+                    label: 'Sign out',
+                    onTap: () async {
+                      Navigator.of(context).popUntil((r) => r.isFirst);
+                      await AuthService.signOut();
+                    },
+                  ),
+                  _LinkRow(icon: Icons.delete_outline_rounded, label: 'Delete account', onTap: () => _deleteAccount(context, state)),
+                ]),
               ),
               const SizedBox(height: 20),
               const _Group('Your studio'),

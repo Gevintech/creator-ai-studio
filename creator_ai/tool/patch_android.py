@@ -33,6 +33,8 @@ if "android.permission.INTERNET" not in manifest:
 manifest_path.write_text(manifest)
 print("Manifest patched")
 
+# Firebase Auth needs Android 6.0 (API 23) or newer.
+MIN_SDK = 23
 # ---------- app/build.gradle(.kts) ----------
 kts = android / "app" / "build.gradle.kts"
 groovy = android / "app" / "build.gradle"
@@ -40,6 +42,7 @@ groovy = android / "app" / "build.gradle"
 if kts.exists():
     g = kts.read_text()
     g = re.sub(r'applicationId\s*=\s*"[^"]*"', f'applicationId = "{APPLICATION_ID}"', g)
+    g = re.sub(r'minSdk\s*=\s*[^\n]+', f'minSdk = maxOf(flutter.minSdkVersion, {MIN_SDK})', g)
     if "keystoreProperties" not in g:
         g = "import java.io.FileInputStream\nimport java.util.Properties\n\n" + g
         g = g.replace(
@@ -77,6 +80,7 @@ if kts.exists():
 elif groovy.exists():
     g = groovy.read_text()
     g = re.sub(r'applicationId\s*=?\s*"[^"]*"', f'applicationId = "{APPLICATION_ID}"', g)
+    g = re.sub(r'minSdk(Version)?\s*=?\s*[^\n]+', f'minSdkVersion Math.max(flutter.minSdkVersion, {MIN_SDK})', g)
     if "keystoreProperties" not in g:
         g = g.replace(
             "android {",
