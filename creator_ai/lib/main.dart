@@ -1,8 +1,9 @@
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'screens/onboarding_screen.dart';
-import 'screens/shell_screen.dart';
+import 'firebase_options.dart';
+import 'screens/auth_gate.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 
@@ -19,6 +20,7 @@ Future<void> main() async {
   );
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.android);
   final state = AppState();
   await state.load();
   runApp(CreatorApp(state: state));
@@ -37,7 +39,7 @@ class CreatorApp extends StatelessWidget {
         title: 'Creator Ai',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.dark(),
-        home: state.onboarded ? const ShellScreen() : const OnboardingScreen(),
+        home: const AuthGate(),
       ),
     );
   }
