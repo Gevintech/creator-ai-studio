@@ -269,6 +269,8 @@ class SparkleButton extends StatelessWidget {
                         )
                       : Text(
                           label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w700),
                         ),
                 ),
