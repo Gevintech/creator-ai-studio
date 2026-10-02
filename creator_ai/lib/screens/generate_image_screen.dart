@@ -93,7 +93,7 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
           padding: EdgeInsets.fromLTRB(16, 6, 16, keyboardOpen ? 10 : navClearance(context)),
           child: Column(
             children: [
-              _StudioHeader(
+              StudioHeader(
                 title: 'Create image',
                 icon: Icons.image_rounded,
                 credits: state.credits,
@@ -101,7 +101,7 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
               ),
               const SizedBox(height: 10),
               Expanded(
-                child: _CreationStage(
+                child: CreationStage(
                   items: images,
                   fallbackAsset: Assets.fireFlower,
                   generating: _generating,
@@ -112,14 +112,14 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
               if (!keyboardOpen) ...[
                 Row(
                   children: [
-                    Expanded(child: _CompactChoice(value: _style, options: imageStyles.take(4).toList(), onChanged: (v) => setState(() => _style = v))),
+                    Expanded(child: CompactChoice(value: _style, options: imageStyles.take(4).toList(), onChanged: (v) => setState(() => _style = v))),
                     const SizedBox(width: 8),
-                    Expanded(child: _CompactChoice(value: _aspect, options: const ['1:1', '4:5', '9:16'], onChanged: (v) => setState(() => _aspect = v))),
+                    Expanded(child: CompactChoice(value: _aspect, options: const ['1:1', '4:5', '9:16'], onChanged: (v) => setState(() => _aspect = v))),
                   ],
                 ),
                 const SizedBox(height: 10),
               ],
-              _PromptComposer(
+              PromptComposer(
                 controller: _prompt,
                 hint: 'Describe the image you want to create...',
                 loading: _generating,
@@ -138,8 +138,8 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
   }
 }
 
-class _StudioHeader extends StatelessWidget {
-  const _StudioHeader({required this.title, required this.icon, required this.credits, this.onBack});
+class StudioHeader extends StatelessWidget {
+  const StudioHeader({super.key, required this.title, required this.icon, required this.credits, this.onBack});
   final String title;
   final IconData icon;
   final int credits;
@@ -164,8 +164,8 @@ class _StudioHeader extends StatelessWidget {
   }
 }
 
-class _CreationStage extends StatelessWidget {
-  const _CreationStage({required this.items, required this.fallbackAsset, required this.generating, required this.emptyTitle});
+class CreationStage extends StatelessWidget {
+  const CreationStage({super.key, required this.items, required this.fallbackAsset, required this.generating, required this.emptyTitle});
   final List<Creation> items;
   final String fallbackAsset;
   final bool generating;
@@ -218,8 +218,8 @@ class _CreationStage extends StatelessWidget {
   }
 }
 
-class _CompactChoice extends StatelessWidget {
-  const _CompactChoice({required this.value, required this.options, required this.onChanged});
+class CompactChoice extends StatelessWidget {
+  const CompactChoice({super.key, required this.value, required this.options, required this.onChanged});
   final String value;
   final List<String> options;
   final ValueChanged<String> onChanged;
@@ -240,8 +240,8 @@ class _CompactChoice extends StatelessWidget {
   }
 }
 
-class _PromptComposer extends StatelessWidget {
-  const _PromptComposer({required this.controller, required this.hint, required this.loading, required this.buttonLabel, required this.cost, required this.leadingIcon, required this.leadingTooltip, required this.onLeading, required this.onCreate});
+class PromptComposer extends StatelessWidget {
+  const PromptComposer({super.key, required this.controller, required this.hint, required this.loading, required this.buttonLabel, required this.cost, required this.leadingIcon, required this.leadingTooltip, required this.onLeading, required this.onCreate});
   final TextEditingController controller;
   final String hint;
   final bool loading;

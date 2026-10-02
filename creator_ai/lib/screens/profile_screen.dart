@@ -6,7 +6,9 @@ import '../widgets/common.dart';
 import 'onboarding_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, this.embedded = false});
+
+  final bool embedded;
 
   Future<void> _editName(BuildContext context, AppState state) async {
     final controller = TextEditingController(text: state.userName);
@@ -57,11 +59,11 @@ class ProfileScreen extends StatelessWidget {
       body: AppBackdrop(
         child: SafeArea(
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
+            padding: EdgeInsets.fromLTRB(20, 8, 20, embedded ? 116 : 32),
             children: [
-              TopBar(title: 'Profile', onBack: () => Navigator.of(context).pop()),
+              TopBar(title: 'Profile', onBack: embedded ? null : () => Navigator.of(context).pop()),
               const SizedBox(height: 20),
-              Center(child: UserAvatar(name: state.userName, size: 96)),
+              Center(child: UserAvatar(name: state.userName, size: 104)),
               const SizedBox(height: 14),
               Center(
                 child: GestureDetector(
@@ -152,11 +154,31 @@ class ProfileScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 20),
+              const _Group('Your studio'),
+              GlassPanel(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(children: [
+                  _LinkRow(icon: Icons.photo_library_outlined, label: 'My creations', trailing: '${state.creations.length}', onTap: () => _showCreations(context, state)),
+                  _LinkRow(icon: Icons.image_outlined, label: 'Create an image', onTap: () => state.openImageStudio()),
+                  _LinkRow(icon: Icons.videocam_outlined, label: 'Create a video', onTap: () => state.openVideoStudio()),
+                ]),
+              ),
+              const SizedBox(height: 20),
               const _Group('Support'),
               GlassPanel(
                 padding: const EdgeInsets.symmetric(vertical: 4),
                 child: Column(
                   children: [
+                    _LinkRow(
+                      icon: Icons.help_outline_rounded,
+                      label: 'Help center',
+                      onTap: () => _info(context, 'Help center', 'Find answers about creating, saving, exporting and managing your work in Creator Ai.'),
+                    ),
+                    _LinkRow(
+                      icon: Icons.mail_outline_rounded,
+                      label: 'Contact support',
+                      onTap: () => _info(context, 'Contact support', 'Support messaging will be available before the Play Store release.'),
+                    ),
                     _LinkRow(
                       icon: Icons.privacy_tip_outlined,
                       label: 'Privacy policy',
@@ -213,6 +235,16 @@ class ProfileScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+
+  void _showCreations(BuildContext context, AppState state) {
+    _info(
+      context,
+      'My creations',
+      state.creations.isEmpty
+          ? 'Your generated images and videos will appear at the top of Home.'
+          : 'You have ${state.creations.length} creation${state.creations.length == 1 ? '' : 's'}. They are shown first on Home and in each creation page.',
     );
   }
 }

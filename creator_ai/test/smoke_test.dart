@@ -26,19 +26,19 @@ void main() {
   testWidgets('shell tabs + generate', (t) async {
     final s = await pump(t, const ShellScreen());
     for (var i = 0; i < 5; i++) { s.setTab(i); await t.pump(const Duration(milliseconds: 400)); }
-    s.setTab(2); await t.pump();
+    s.setTab(3); await t.pump();
     await t.enterText(find.byType(TextField).last, 'make a video of a fire flower');
     await t.testTextInput.receiveAction(TextInputAction.send);
     await t.pump(const Duration(seconds: 2));
     expect(find.text('Make video'), findsOneWidget);
     await t.tap(find.text('Make video')); await t.pump(const Duration(milliseconds: 400));
-    expect(s.tabIndex, 1);
-    await t.dragFrom(const Offset(200, 500), const Offset(0, -2000)); await t.pump(const Duration(milliseconds: 500)); await t.tap(find.text('Generate AI Video')); await t.pump(const Duration(seconds: 6)); await t.pump(const Duration(seconds: 1));
+    expect(s.tabIndex, 2);
+    await t.tap(find.text('Create video')); await t.pump(const Duration(seconds: 4));
     expect(s.creations.length, 1);
-    s.setTab(3); await t.pump();
+    s.setTab(1); await t.pump();
     s.openImageStudio(prompt: 'test'); await t.pump();
-    await t.dragFrom(const Offset(200, 500), const Offset(0, -2000)); await t.pump(const Duration(milliseconds: 500)); await t.tap(find.text('Generate AI Image')); await t.pump(const Duration(seconds: 3)); await t.pump(const Duration(seconds: 1));
-    expect(s.creations.length, 3);
+    await t.tap(find.text('Create image')); await t.pump(const Duration(seconds: 3));
+    expect(s.creations.length, 2);
     s.setTab(4); await t.pump(const Duration(milliseconds: 400));
     await t.pump(const Duration(seconds: 3));
   });
