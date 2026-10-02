@@ -2,13 +2,7 @@ name: Build Creator Ai (Android)
 
 on:
   push:
-    branches: [main, master]
-    paths:
-      - "creator_ai/**"
-      - ".github/workflows/build-android.yml"
   pull_request:
-    paths:
-      - "creator_ai/**"
   workflow_dispatch:
 
 jobs:
