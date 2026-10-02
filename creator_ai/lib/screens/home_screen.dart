@@ -32,6 +32,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final items = _category == 'All' ? feedItems : feedItems.where((f) => f.category == _category).toList();
+    final recent = state.creations.take(8).toList();
 
     return AppBackdrop(
       child: SafeArea(
@@ -110,6 +111,38 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             if (_category == 'All') ...[
+              if (recent.isNotEmpty) ...[
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+                    child: Row(children: [
+                      const Expanded(child: Text('Recently created', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+                      Text('${recent.length}', style: const TextStyle(color: AppColors.amberLight, fontWeight: FontWeight.w800)),
+                    ]),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 184,
+                    child: ListView.separated(
+                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
+                      scrollDirection: Axis.horizontal,
+                      itemCount: recent.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 12),
+                      itemBuilder: (_, i) => SizedBox(
+                        width: 126,
+                        child: MediaCard(
+                          media: recent[i].toRef(),
+                          aspectRatio: 0.82,
+                          radius: 20,
+                          showCaption: false,
+                          tag: recent[i].type == MediaType.video ? 'VIDEO' : 'IMAGE',
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
               const SliverToBoxAdapter(child: _SectionTitle('Trending now')),
               SliverToBoxAdapter(child: _FeaturedDeck(back: feedItems[1], front: feedItems[0])),
               SliverToBoxAdapter(child: _QuickActions(state: state)),
@@ -227,11 +260,11 @@ class _QuickActions extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
       child: Row(
         children: [
-          tile(Icons.videocam_rounded, 'Video', 'Text to video', () => state.openVideoStudio()),
-          const SizedBox(width: 10),
           tile(Icons.image_rounded, 'Image', 'Text to image', () => state.openImageStudio()),
           const SizedBox(width: 10),
-          tile(Icons.forum_rounded, 'Chat', 'Get ideas', () => state.setTab(2)),
+          tile(Icons.videocam_rounded, 'Video', 'Text to video', () => state.openVideoStudio()),
+          const SizedBox(width: 10),
+          tile(Icons.forum_rounded, 'Chat', 'Get ideas', () => state.setTab(3)),
         ],
       ),
     );

@@ -6,7 +6,7 @@ import 'chat_screen.dart';
 import 'generate_image_screen.dart';
 import 'generate_video_screen.dart';
 import 'home_screen.dart';
-import 'library_screen.dart';
+import 'profile_screen.dart';
 
 /// Main app frame: five tabs behind the floating amber navigation.
 class ShellScreen extends StatelessWidget {
@@ -28,10 +28,10 @@ class ShellScreen extends StatelessWidget {
           index: state.tabIndex,
           children: [
             const HomeScreen(),
+            GenerateImageScreen(onBack: () => state.setTab(0)),
             GenerateVideoScreen(onBack: () => state.setTab(0)),
             const ChatScreen(),
-            GenerateImageScreen(onBack: () => state.setTab(0)),
-            const LibraryScreen(),
+            const ProfileScreen(embedded: true),
           ],
         ),
         bottomNavigationBar: keyboardOpen
@@ -43,4 +43,4 @@ class ShellScreen extends StatelessWidget {
 }
 
 /// Space to leave at the bottom of scrolling content for the floating nav.
-double navClearance(BuildContext context) => 110 + MediaQuery.paddingOf(context).bottom;
+double navClearance(BuildContext context) => 104 + MediaQuery.paddingOf(context).bottom;

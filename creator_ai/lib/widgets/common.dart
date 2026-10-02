@@ -333,7 +333,7 @@ class PillChip extends StatelessWidget {
   }
 }
 
-/// Avatar with amber ring and initials.
+/// Default creator portrait with an amber ring.
 class UserAvatar extends StatelessWidget {
   const UserAvatar({super.key, required this.name, this.size = 48, this.onTap});
 
@@ -343,10 +343,6 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((p) => p.isNotEmpty).toList();
-    final initials = parts.isEmpty
-        ? 'C'
-        : parts.take(2).map((p) => p.characters.first.toUpperCase()).join();
     return GestureDetector(
       onTap: onTap,
       child: Container(
@@ -354,12 +350,13 @@ class UserAvatar extends StatelessWidget {
         height: size,
         padding: const EdgeInsets.all(2),
         decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppColors.amberGradient),
-        child: Container(
-          decoration: const BoxDecoration(shape: BoxShape.circle, color: AppColors.surfaceHigh),
-          alignment: Alignment.center,
-          child: Text(
-            initials,
-            style: TextStyle(color: AppColors.amberLight, fontWeight: FontWeight.w800, fontSize: size * 0.34),
+        child: ClipOval(
+          child: Image.asset(
+            'assets/images/boy-avatar.jpg',
+            width: size,
+            height: size,
+            fit: BoxFit.cover,
+            semanticLabel: '$name profile photo',
           ),
         ),
       ),
@@ -388,42 +385,6 @@ class PlayBadge extends StatelessWidget {
             border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
           ),
           child: Icon(icon, color: Colors.white, size: size * 0.5),
-        ),
-      ),
-    );
-  }
-}
-
-/// Heart toggle in a frosted circle.
-class HeartButton extends StatelessWidget {
-  const HeartButton({super.key, required this.active, required this.onTap, this.size = 40});
-
-  final bool active;
-  final VoidCallback onTap;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: ClipOval(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Container(
-            width: size,
-            height: size,
-            color: Colors.black.withValues(alpha: 0.25),
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-              child: Icon(
-                active ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                key: ValueKey(active),
-                color: active ? AppColors.amberLight : Colors.white,
-                size: size * 0.5,
-              ),
-            ),
-          ),
         ),
       ),
     );

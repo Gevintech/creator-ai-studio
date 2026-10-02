@@ -34,11 +34,6 @@ class _DetailScreenState extends State<DetailScreen> {
               TopBar(
                 title: isVideo ? 'Video' : 'Image',
                 onBack: () => Navigator.of(context).pop(),
-                trailing: HeartButton(
-                  size: 46,
-                  active: state.isFavorite(media.id),
-                  onTap: () => state.toggleFavorite(media.id),
-                ),
               ),
               const SizedBox(height: 16),
               GestureDetector(

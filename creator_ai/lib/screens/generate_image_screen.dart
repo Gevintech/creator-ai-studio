@@ -8,7 +8,6 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/media_card.dart';
-import 'profile_screen.dart';
 import 'shell_screen.dart';
 
 const _imageCost = 2;
@@ -26,18 +25,14 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
   final _prompt = TextEditingController();
   String _style = 'Cinematic';
   String _aspect = '1:1';
-  String _count = '2';
   bool _generating = false;
-  List<Creation> _results = const [];
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final state = AppScope.of(context);
-    if (state.pendingImagePrompt != null) {
-      final p = state.takeImagePrompt();
-      if (p != null) _prompt.text = p;
-    }
+    final pending = state.pendingImagePrompt == null ? null : state.takeImagePrompt();
+    if (pending != null) _prompt.text = pending;
   }
 
   @override
@@ -51,7 +46,6 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
       'A glowing fire flower floating in a black void, macro photography',
       'Astronaut silhouette before a colossal amber sun, film still',
       'Molten glass ribbons wrapped around a marble statue, studio light',
-      'Golden dust portrait of a dancer mid-spin, long exposure',
     ];
     setState(() => _prompt.text = ideas[DateTime.now().second % ideas.length]);
   }
@@ -64,236 +58,217 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
       showToast(context, 'Describe the image you want');
       return;
     }
-    final count = int.parse(_count);
-    if (!state.spendCredits(_imageCost * count)) {
+    if (!state.spendCredits(_imageCost)) {
       showToast(context, 'Not enough credits');
       return;
     }
     setState(() => _generating = true);
-    await Future<void>.delayed(const Duration(milliseconds: 2600));
+    await Future<void>.delayed(const Duration(milliseconds: 2200));
     if (!mounted) return;
-    final now = DateTime.now();
-    final items = List.generate(
-      count,
-      (i) => Creation(
-        id: 'img-${now.microsecondsSinceEpoch}-$i',
-        type: MediaType.image,
-        prompt: text,
-        style: _style,
-        asset: Assets.all[(state.creations.length + i + 1) % Assets.all.length],
-        aspect: _aspect,
-        createdAt: now,
-      ),
+    final creation = Creation(
+      id: 'img-${DateTime.now().microsecondsSinceEpoch}',
+      type: MediaType.image,
+      prompt: text,
+      style: _style,
+      asset: Assets.all[state.creations.length % Assets.all.length],
+      aspect: _aspect,
+      createdAt: DateTime.now(),
     );
-    await state.addCreations(items);
+    await state.addCreations([creation]);
     if (!mounted) return;
-    setState(() {
-      _generating = false;
-      _results = items;
-    });
-    showToast(context, '$count image${count > 1 ? 's' : ''} saved to your Library');
-  }
-
-  double get _ratio {
-    switch (_aspect) {
-      case '4:5':
-        return 0.8;
-      case '9:16':
-        return 9 / 16;
-      case '16:9':
-        return 16 / 9;
-      default:
-        return 1;
-    }
+    setState(() => _generating = false);
+    showToast(context, 'Image created and added to Home');
   }
 
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final images = state.creations.where((c) => c.type == MediaType.image).toList();
+
     return AppBackdrop(
       child: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: EdgeInsets.fromLTRB(20, 8, 20, navClearance(context)),
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(16, 6, 16, keyboardOpen ? 10 : navClearance(context)),
+          child: Column(
+            children: [
+              StudioHeader(
+                title: 'Create image',
+                icon: Icons.image_rounded,
+                credits: state.credits,
+                onBack: widget.onBack,
+              ),
+              const SizedBox(height: 10),
+              Expanded(
+                child: CreationStage(
+                  items: images,
+                  fallbackAsset: Assets.fireFlower,
+                  generating: _generating,
+                  emptyTitle: 'Your images will appear here',
+                ),
+              ),
+              const SizedBox(height: 10),
+              if (!keyboardOpen) ...[
+                Row(
+                  children: [
+                    Expanded(child: CompactChoice(value: _style, options: imageStyles.take(4).toList(), onChanged: (v) => setState(() => _style = v))),
+                    const SizedBox(width: 8),
+                    Expanded(child: CompactChoice(value: _aspect, options: const ['1:1', '4:5', '9:16'], onChanged: (v) => setState(() => _aspect = v))),
+                  ],
+                ),
+                const SizedBox(height: 10),
+              ],
+              PromptComposer(
+                controller: _prompt,
+                hint: 'Describe the image you want to create...',
+                loading: _generating,
+                buttonLabel: 'Create image',
+                cost: _imageCost,
+                leadingIcon: Icons.casino_outlined,
+                leadingTooltip: 'Surprise me',
+                onLeading: _surprise,
+                onCreate: _generate,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class StudioHeader extends StatelessWidget {
+  const StudioHeader({super.key, required this.title, required this.icon, required this.credits, this.onBack});
+  final String title;
+  final IconData icon;
+  final int credits;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 48,
+      child: Row(
+        children: [
+          if (onBack != null) CircleIconButton(icon: Icons.chevron_left_rounded, size: 42, onTap: onBack, tooltip: 'Home'),
+          if (onBack != null) const SizedBox(width: 8),
+          Container(width: 38, height: 38, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppColors.amberGradient), child: Icon(icon, color: Colors.white, size: 20)),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
+          const Icon(Icons.bolt_rounded, size: 17, color: AppColors.amberLight),
+          Text('$credits', style: const TextStyle(fontWeight: FontWeight.w800)),
+        ],
+      ),
+    );
+  }
+}
+
+class CreationStage extends StatelessWidget {
+  const CreationStage({super.key, required this.items, required this.fallbackAsset, required this.generating, required this.emptyTitle});
+  final List<Creation> items;
+  final String fallbackAsset;
+  final bool generating;
+  final String emptyTitle;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(26),
+      child: DecoratedBox(
+        decoration: BoxDecoration(color: AppColors.surface, border: Border.all(color: AppColors.stroke), borderRadius: BorderRadius.circular(26)),
+        child: Stack(
+          fit: StackFit.expand,
           children: [
-            TopBar(
-              title: 'Generate Image',
-              onBack: widget.onBack,
-              trailing: UserAvatar(
-                name: state.userName,
-                size: 46,
-                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ProfileScreen())),
+            if (items.isEmpty)
+              Image.asset(fallbackAsset, fit: BoxFit.cover)
+            else
+              PageView.builder(
+                itemCount: items.length,
+                itemBuilder: (_, i) {
+                  final item = items[i];
+                  return GestureDetector(
+                    onTap: () => openDetail(context, item.toRef()),
+                    child: Stack(fit: StackFit.expand, children: [
+                      Image.asset(item.asset, fit: BoxFit.cover),
+                      if (item.type == MediaType.video) const Center(child: PlayBadge()),
+                    ]),
+                  );
+                },
               ),
-            ),
-            const SizedBox(height: 18),
-            _buildCanvas(),
-            const SizedBox(height: 22),
-            Row(
-              children: [
-                const Text('Style', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                const Spacer(),
-                const Icon(Icons.bolt_rounded, size: 18, color: AppColors.amberLight),
-                Text('${state.credits}', style: const TextStyle(fontWeight: FontWeight.w700)),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 44,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: imageStyles.length,
-                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                itemBuilder: (_, i) => PillChip(
-                  label: imageStyles[i],
-                  selected: imageStyles[i] == _style,
-                  onTap: () => setState(() => _style = imageStyles[i]),
-                ),
+            const DecoratedBox(decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Colors.transparent, Color(0xCC000000)], stops: [0.55, 1]))),
+            if (!generating)
+              Positioned(left: 16, right: 16, bottom: 14, child: Row(children: [
+                Expanded(child: Text(items.isEmpty ? emptyTitle : '${items.length} recent ${items.first.type == MediaType.video ? 'video${items.length == 1 ? '' : 's'}' : 'image${items.length == 1 ? '' : 's'}'}', style: const TextStyle(fontWeight: FontWeight.w800))),
+                if (items.length > 1) const Text('Swipe', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              ])),
+            if (generating)
+              Container(
+                color: Colors.black.withValues(alpha: 0.68),
+                child: const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  SizedBox(width: 46, height: 46, child: CircularProgressIndicator(color: AppColors.amber, strokeWidth: 4)),
+                  SizedBox(height: 12),
+                  Text('Creating...', style: TextStyle(fontWeight: FontWeight.w800)),
+                ])),
               ),
-            ),
-            const SizedBox(height: 16),
-            GlassPanel(
-              padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      controller: _prompt,
-                      minLines: 3,
-                      maxLines: 6,
-                      style: const TextStyle(fontSize: 15, height: 1.4),
-                      decoration: const InputDecoration(
-                        border: InputBorder.none,
-                        hintText: 'Describe your image idea...',
-                        hintStyle: TextStyle(color: AppColors.muted),
-                      ),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: CircleIconButton(
-                      icon: Icons.casino_outlined,
-                      size: 40,
-                      tooltip: 'Surprise me',
-                      onTap: _surprise,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-            Wrap(
-              spacing: 16,
-              runSpacing: 12,
-              children: [
-                SegmentSelector(
-                  label: 'Aspect ratio',
-                  options: const ['1:1', '4:5', '9:16', '16:9'],
-                  value: _aspect,
-                  onChanged: (v) => setState(() => _aspect = v),
-                ),
-                SegmentSelector(
-                  label: 'Images',
-                  options: const ['1', '2', '4'],
-                  value: _count,
-                  onChanged: (v) => setState(() => _count = v),
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AmberCircleButton(icon: Icons.auto_fix_high_rounded, tooltip: 'Surprise me', onTap: _surprise),
-                const SizedBox(width: 14),
-                Flexible(child: SparkleButton(label: 'Generate AI Image', loading: _generating, onTap: _generate)),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Center(
-              child: Text(
-                'Uses ${_imageCost * int.parse(_count)} credits',
-                style: const TextStyle(color: AppColors.muted, fontSize: 12),
-              ),
-            ),
           ],
         ),
       ),
     );
   }
+}
 
-  Widget _buildCanvas() {
-    if (_generating) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(34),
-        child: AspectRatio(
-          aspectRatio: 1.05,
-          child: GlassPanel(
-            radius: 34,
-            child: const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  SizedBox(
-                    width: 64,
-                    height: 64,
-                    child: CircularProgressIndicator(color: AppColors.amber, strokeWidth: 4),
-                  ),
-                  SizedBox(height: 16),
-                  Text('Painting your idea...', style: TextStyle(fontWeight: FontWeight.w700)),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-    if (_results.isEmpty) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(34),
-        child: AspectRatio(
-          aspectRatio: 1.05,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset(Assets.fireFlower, fit: BoxFit.cover),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Colors.transparent, Color(0xDD000000)],
-                  ),
-                ),
-              ),
-              const Positioned(
-                left: 20,
-                right: 20,
-                bottom: 20,
-                child: Text(
-                  'Your next masterpiece\nstarts with one sentence.',
-                  style: TextStyle(fontSize: 20, height: 1.2, fontWeight: FontWeight.w800, color: Colors.white),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    if (_results.length == 1) {
-      return MediaCard(media: _results.first.toRef(), aspectRatio: _ratio.clamp(0.7, 1.4), showCaption: false);
-    }
-    return GridView.count(
-      crossAxisCount: 2,
-      mainAxisSpacing: 12,
-      crossAxisSpacing: 12,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: _ratio.clamp(0.6, 1.4),
-      children: [
-        for (final r in _results) MediaCard(media: r.toRef(), aspectRatio: _ratio.clamp(0.6, 1.4), showCaption: false, radius: 22),
-      ],
+class CompactChoice extends StatelessWidget {
+  const CompactChoice({super.key, required this.value, required this.options, required this.onChanged});
+  final String value;
+  final List<String> options;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return PopupMenuButton<String>(
+      initialValue: value,
+      color: AppColors.surfaceHigh,
+      onSelected: onChanged,
+      itemBuilder: (_) => options.map((o) => PopupMenuItem(value: o, child: Text(o))).toList(),
+      child: GlassPanel(
+        radius: 18,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+        child: Row(children: [Expanded(child: Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))), const Icon(Icons.expand_more_rounded, size: 18, color: AppColors.amberLight)]),
+      ),
+    );
+  }
+}
+
+class PromptComposer extends StatelessWidget {
+  const PromptComposer({super.key, required this.controller, required this.hint, required this.loading, required this.buttonLabel, required this.cost, required this.leadingIcon, required this.leadingTooltip, required this.onLeading, required this.onCreate});
+  final TextEditingController controller;
+  final String hint;
+  final bool loading;
+  final String buttonLabel;
+  final int cost;
+  final IconData leadingIcon;
+  final String leadingTooltip;
+  final VoidCallback onLeading;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) {
+    return GlassPanel(
+      radius: 24,
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      child: Column(
+        children: [
+          TextField(controller: controller, minLines: 2, maxLines: 3, style: const TextStyle(fontSize: 14, height: 1.35), decoration: InputDecoration(border: InputBorder.none, hintText: hint, hintStyle: const TextStyle(color: AppColors.muted))),
+          Row(children: [
+            CircleIconButton(icon: leadingIcon, size: 40, tooltip: leadingTooltip, onTap: onLeading),
+            const SizedBox(width: 8),
+            Text('$cost credits', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+            const Spacer(),
+            SizedBox(width: 142, child: AmberButton(label: loading ? 'Creating...' : buttonLabel, height: 44, icon: Icons.auto_awesome_rounded, onTap: loading ? null : onCreate)),
+          ]),
+        ],
+      ),
     );
   }
 }

@@ -11,7 +11,6 @@ import '../data/models.dart';
 class AppState extends ChangeNotifier {
   static const _kOnboarded = 'onboarded';
   static const _kName = 'user_name';
-  static const _kFavorites = 'favorites';
   static const _kCreations = 'creations';
   static const _kChat = 'chat_messages';
   static const _kCredits = 'credits';
@@ -28,7 +27,6 @@ class AppState extends ChangeNotifier {
   bool saveToGallery = false;
   bool notifications = true;
 
-  final Set<String> favorites = <String>{};
   final List<Creation> creations = <Creation>[];
   final List<ChatMessage> messages = <ChatMessage>[];
   bool assistantTyping = false;
@@ -46,7 +44,6 @@ class AppState extends ChangeNotifier {
     hdExports = p.getBool(_kHd) ?? true;
     saveToGallery = p.getBool(_kGallery) ?? false;
     notifications = p.getBool(_kNotify) ?? true;
-    favorites.addAll(p.getStringList(_kFavorites) ?? const <String>[]);
 
     try {
       final raw = p.getString(_kCreations);
@@ -73,13 +70,13 @@ class AppState extends ChangeNotifier {
 
   void openVideoStudio({String? prompt}) {
     pendingVideoPrompt = prompt;
-    tabIndex = 1;
+    tabIndex = 2;
     notifyListeners();
   }
 
   void openImageStudio({String? prompt}) {
     pendingImagePrompt = prompt;
-    tabIndex = 3;
+    tabIndex = 1;
     notifyListeners();
   }
 
@@ -134,15 +131,6 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  // ---------------- Favorites ----------------
-  bool isFavorite(String id) => favorites.contains(id);
-
-  Future<void> toggleFavorite(String id) async {
-    if (!favorites.remove(id)) favorites.add(id);
-    notifyListeners();
-    await _prefs?.setStringList(_kFavorites, favorites.toList());
-  }
-
   // ---------------- Creations ----------------
   bool spendCredits(int amount) {
     if (credits < amount) return false;
@@ -160,10 +148,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> deleteCreation(String id) async {
     creations.removeWhere((c) => c.id == id);
-    favorites.remove(id);
     notifyListeners();
     await _saveCreations();
-    await _prefs?.setStringList(_kFavorites, favorites.toList());
   }
 
   Future<void> _saveCreations() async {

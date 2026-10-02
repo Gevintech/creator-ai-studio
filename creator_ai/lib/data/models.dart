@@ -2,7 +2,7 @@ import 'package:flutter/widgets.dart';
 
 enum MediaType { image, video }
 
-/// Anything that can be opened in the detail viewer and favorited.
+/// Anything that can be opened in the detail viewer.
 class MediaRef {
   const MediaRef({
     required this.id,
