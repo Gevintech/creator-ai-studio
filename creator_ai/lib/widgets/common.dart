@@ -391,42 +391,6 @@ class PlayBadge extends StatelessWidget {
   }
 }
 
-/// Heart toggle in a frosted circle.
-class HeartButton extends StatelessWidget {
-  const HeartButton({super.key, required this.active, required this.onTap, this.size = 40});
-
-  final bool active;
-  final VoidCallback onTap;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: ClipOval(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-          child: Container(
-            width: size,
-            height: size,
-            color: Colors.black.withValues(alpha: 0.25),
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
-              child: Icon(
-                active ? Icons.favorite_rounded : Icons.favorite_border_rounded,
-                key: ValueKey(active),
-                color: active ? AppColors.amberLight : Colors.white,
-                size: size * 0.5,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Screen header: back button, centered title, trailing widget.
 class TopBar extends StatelessWidget {
   const TopBar({super.key, required this.title, this.onBack, this.trailing});
