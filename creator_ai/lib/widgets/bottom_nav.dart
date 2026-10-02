@@ -11,20 +11,20 @@ class CreatorBottomNav extends StatelessWidget {
 
   static const _items = [
     (Icons.home_outlined, 'Home'),
-    (Icons.videocam_outlined, 'Video'),
-    (Icons.local_fire_department_rounded, 'Chat'),
-    (Icons.image_outlined, 'Image'),
-    (Icons.star_border_rounded, 'Library'),
+    (Icons.image_outlined, 'Images'),
+    (Icons.videocam_outlined, 'Videos'),
+    (Icons.forum_outlined, 'Chat'),
+    (Icons.person_outline_rounded, 'Profile'),
   ];
 
   @override
   Widget build(BuildContext context) {
     final bottom = MediaQuery.paddingOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(28, 0, 28, bottom + 14),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, bottom + 10),
       child: Container(
-        height: 70,
-        padding: const EdgeInsets.symmetric(horizontal: 10),
+        height: 72,
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
         decoration: BoxDecoration(
           gradient: AppColors.navGradient,
           borderRadius: BorderRadius.circular(36),
@@ -34,15 +34,9 @@ class CreatorBottomNav extends StatelessWidget {
           ],
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             for (var i = 0; i < _items.length; i++)
-              _NavItem(
-                icon: _items[i].$1,
-                label: _items[i].$2,
-                selected: i == index,
-                onTap: () => onChanged(i),
-              ),
+              Expanded(child: _NavItem(icon: _items[i].$1, label: _items[i].$2, selected: i == index, onTap: () => onChanged(i))),
           ],
         ),
       ),
@@ -70,14 +64,19 @@ class _NavItem extends StatelessWidget {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 250),
           curve: Curves.easeOutBack,
-          width: selected ? 54 : 46,
-          height: selected ? 54 : 46,
+          height: 60,
           decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: selected ? Colors.white : Colors.white.withValues(alpha: 0.14),
-            border: Border.all(color: Colors.white.withValues(alpha: selected ? 0 : 0.25)),
+            borderRadius: BorderRadius.circular(26),
+            color: selected ? Colors.white : Colors.transparent,
           ),
-          child: Icon(icon, size: 22, color: selected ? AppColors.burnt : Colors.white),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 21, color: selected ? AppColors.burnt : Colors.white),
+              const SizedBox(height: 3),
+              Text(label, maxLines: 1, style: TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: selected ? AppColors.burnt : Colors.white)),
+            ],
+          ),
         ),
       ),
     );

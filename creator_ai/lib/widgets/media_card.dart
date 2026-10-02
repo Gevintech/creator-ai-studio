@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../data/models.dart';
 import '../screens/detail_screen.dart';
-import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import 'common.dart';
 
-/// Large rounded artwork card with heart, play badge and caption.
+/// Large rounded artwork card with a play badge and caption.
 class MediaCard extends StatelessWidget {
   const MediaCard({
     super.key,
@@ -25,7 +24,6 @@ class MediaCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final state = AppScope.of(context);
     return GestureDetector(
       onTap: () => openDetail(context, media),
       child: AspectRatio(
@@ -66,14 +64,6 @@ class MediaCard extends StatelessWidget {
                       child: Text(tag!, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                     ),
                   ),
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: HeartButton(
-                    active: state.isFavorite(media.id),
-                    onTap: () => AppScope.read(context).toggleFavorite(media.id),
-                  ),
-                ),
                 if (media.type == MediaType.video) const Center(child: PlayBadge()),
                 if (showCaption)
                   Positioned(
