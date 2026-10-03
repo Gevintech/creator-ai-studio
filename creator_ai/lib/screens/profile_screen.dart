@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
+import 'package:share_plus/share_plus.dart';
+
 import '../services/auth_service.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'notifications_screen.dart';
 import 'onboarding_screen.dart';
+import 'paywall_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key, this.embedded = false});
@@ -168,7 +172,7 @@ class ProfileScreen extends StatelessWidget {
                             '${state.credits}',
                             style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800),
                           ),
-                          const Text('Free plan', style: TextStyle(color: Colors.white70)),
+                          Text(state.isPro ? 'Pro plan' : 'Free plan', style: const TextStyle(color: Colors.white70)),
                         ],
                       ),
                     ),
@@ -178,13 +182,8 @@ class ProfileScreen extends StatelessWidget {
                         foregroundColor: AppColors.burnt,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                       ),
-                      onPressed: () => _info(
-                        context,
-                        'Creator Ai Pro',
-                        'Unlimited HD videos, faster generation and priority access to new models. '
-                            'Subscriptions will be available through Google Play soon.',
-                      ),
-                      child: const Text('Go Pro', style: TextStyle(fontWeight: FontWeight.w800)),
+                      onPressed: () => PaywallScreen.open(context),
+                      child: Text(state.isPro ? 'Manage' : 'Go Pro', style: const TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ],
                 ),
@@ -232,6 +231,29 @@ class ProfileScreen extends StatelessWidget {
                     },
                   ),
                   _LinkRow(icon: Icons.delete_outline_rounded, label: 'Delete account', onTap: () => _deleteAccount(context, state)),
+                ]),
+              ),
+              const SizedBox(height: 20),
+              const _Group('Share & updates'),
+              GlassPanel(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(children: [
+                  _LinkRow(
+                    icon: Icons.card_giftcard_rounded,
+                    label: 'Invite friends',
+                    onTap: () => SharePlus.instance.share(ShareParams(
+                      subject: 'Try Creator Ai',
+                      text: 'I make cinematic AI images and videos with Creator Ai. Get it free: '
+                          'https://play.google.com/store/apps/details?id=com.creatorai.app',
+                    )),
+                  ),
+                  _LinkRow(
+                    icon: Icons.notifications_none_rounded,
+                    label: 'Notifications',
+                    trailing: state.unreadCount > 0 ? '${state.unreadCount} new' : null,
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+                  ),
+                  _LinkRow(icon: Icons.workspace_premium_outlined, label: 'Plans & credits', onTap: () => PaywallScreen.open(context)),
                 ]),
               ),
               const SizedBox(height: 20),
