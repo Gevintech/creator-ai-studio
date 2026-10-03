@@ -14,3 +14,4 @@
 - Android platform files are generated in CI (`flutter create` + `creator_ai/tool/patch_android.py`), not committed. Why: keeps Gradle/AGP versions matched to the CI Flutter version.
 - State lives in a single `AppState` ChangeNotifier exposed via `AppScope` and persisted with shared_preferences. Why: on-device storage only, no extra state packages.
 - Sign-in uses Firebase Auth (email/password) via `lib/services/auth_service.dart`, initialised from `lib/firebase_options.dart`; `AuthGate` is the app root. Why: real user accounts without a Gradle google-services plugin.
+- Purchases go through Google Play Billing (`in_app_purchase`, ids in `lib/services/purchase_service.dart`); phone notifications use `flutter_local_notifications` with a daily repeat, mirrored in an on-device inbox in `AppState`. Why: native Play Store app with no backend yet.

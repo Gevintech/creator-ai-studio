@@ -13,11 +13,19 @@ class NotificationsScreen extends StatefulWidget {
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
+  AppState? _state;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _state = AppScope.read(context);
+  }
+
   @override
   void dispose() {
     // Opening the inbox marks everything as read.
-    final state = AppScope.read(context);
-    if (state.unreadCount > 0) state.markAllRead();
+    final state = _state;
+    if (state != null && state.unreadCount > 0) state.markAllRead();
     super.dispose();
   }
 
