@@ -30,6 +30,23 @@ if "android.permission.INTERNET" not in manifest:
         manifest,
         count=1,
     )
+for perm in ["android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.VIBRATE"]:
+    if perm not in manifest:
+        manifest = re.sub(r"(<manifest[^>]*>)", rf'\1\n    <uses-permission android:name="{perm}"/>', manifest, count=1)
+if "ScheduledNotificationReceiver" not in manifest:
+    receivers = (
+        '\n        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />'
+        '\n        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />'
+        '\n        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">'
+        '\n            <intent-filter>'
+        '\n                <action android:name="android.intent.action.BOOT_COMPLETED"/>'
+        '\n                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>'
+        '\n                <action android:name="android.intent.action.QUICKBOOT_POWERON" />'
+        '\n                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>'
+        '\n            </intent-filter>'
+        '\n        </receiver>'
+    )
+    manifest = manifest.replace("</application>", receivers + "\n    </application>", 1)
 manifest_path.write_text(manifest)
 print("Manifest patched")
 
@@ -75,6 +92,9 @@ if kts.exists():
             'signingConfig = if (keystorePropertiesFile.exists()) signingConfigs.getByName("release") '
             'else signingConfigs.getByName("debug")',
         )
+    if "isCoreLibraryDesugaringEnabled" not in g:
+        g = re.sub(r"compileOptions\s*\{", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true", g, count=1)
+        g += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")\n}\n'
     kts.write_text(g)
     print("build.gradle.kts patched")
 elif groovy.exists():
@@ -112,6 +132,9 @@ elif groovy.exists():
             "signingConfig keystorePropertiesFile.exists() ? signingConfigs.release : signingConfigs.debug",
             g,
         )
+    if "coreLibraryDesugaringEnabled" not in g:
+        g = re.sub(r"compileOptions\s*\{", "compileOptions {\n        coreLibraryDesugaringEnabled true", g, count=1)
+        g += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.4'\n}\n"
     groovy.write_text(g)
     print("build.gradle patched")
 else:
