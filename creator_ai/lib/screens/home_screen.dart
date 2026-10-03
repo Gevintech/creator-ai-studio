@@ -86,7 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     CircleIconButton(
                       icon: Icons.notifications_none_rounded,
                       tooltip: 'Notifications',
-                      showDot: state.notifications,
+                      showDot: state.unreadCount > 0,
                       onTap: () =>
                           Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
                     ),

@@ -5,4 +5,7 @@
 - [x] Rebuild image and video creation as fixed-height chat-style workspaces with visible results
 - [x] Remove favorites UI and show recent creations first on Home
 - [x] Add a default boy avatar and complete the Profile settings UI
+- [x] Firebase email sign-in, verify email, reset password, account settings
+- [x] Payment screens (Google Play Pro plans + credit packs), creation-ready and daily notifications, invite friends
+- [ ] Create matching products in Google Play Console (needs user)
 - [ ] Connect live AI image/video/chat generation (needs user decision on provider/backend)

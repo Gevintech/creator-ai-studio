@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 
 import 'firebase_options.dart';
 import 'screens/auth_gate.dart';
+import 'services/notification_service.dart';
 import 'state/app_state.dart';
 import 'theme/app_theme.dart';
 
@@ -23,6 +24,10 @@ Future<void> main() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.android);
   final state = AppState();
   await state.load();
+  await NotificationService.init();
+  if (state.notifications) {
+    NotificationService.requestPermission().then((_) => NotificationService.scheduleDaily());
+  }
   runApp(CreatorApp(state: state));
 }
 

@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/assistant.dart';
 import '../data/models.dart';
+import '../services/notification_service.dart';
 
 /// Single source of truth for the app. Everything is stored on the device.
 class AppState extends ChangeNotifier {
@@ -17,6 +18,8 @@ class AppState extends ChangeNotifier {
   static const _kHd = 'setting_hd';
   static const _kGallery = 'setting_gallery';
   static const _kNotify = 'setting_notify';
+  static const _kInbox = 'inbox';
+  static const _kPro = 'pro_plan';
 
   SharedPreferences? _prefs;
 
@@ -26,6 +29,9 @@ class AppState extends ChangeNotifier {
   bool hdExports = true;
   bool saveToGallery = false;
   bool notifications = true;
+  bool isPro = false;
+  final List<InboxItem> inbox = <InboxItem>[];
+  int get unreadCount => inbox.where((i) => !i.read).length;
 
   final List<Creation> creations = <Creation>[];
   final List<ChatMessage> messages = <ChatMessage>[];
@@ -44,6 +50,13 @@ class AppState extends ChangeNotifier {
     hdExports = p.getBool(_kHd) ?? true;
     saveToGallery = p.getBool(_kGallery) ?? false;
     notifications = p.getBool(_kNotify) ?? true;
+    isPro = p.getBool(_kPro) ?? false;
+    try {
+      final raw = p.getString(_kInbox);
+      if (raw != null) {
+        inbox.addAll((jsonDecode(raw) as List).map((e) => InboxItem.fromJson(Map<String, dynamic>.from(e as Map))));
+      }
+    } catch (_) {}
 
     try {
       final raw = p.getString(_kCreations);
@@ -128,6 +141,52 @@ class AppState extends ChangeNotifier {
   Future<void> setNotifications(bool v) async {
     notifications = v;
     await _prefs?.setBool(_kNotify, v);
+    notifyListeners();
+    if (v) {
+      await NotificationService.requestPermission();
+      await NotificationService.scheduleDaily();
+    } else {
+      await NotificationService.cancelDaily();
+    }
+  }
+
+  // ---------------- Inbox & notifications ----------------
+  Future<void> notify(String title, String body, String kind, {bool push = true}) async {
+    inbox.insert(0, InboxItem(title: title, body: body, kind: kind, time: DateTime.now()));
+    if (inbox.length > 60) inbox.removeRange(60, inbox.length);
+    notifyListeners();
+    await _saveInbox();
+    if (push && notifications) await NotificationService.show(title, body);
+  }
+
+  Future<void> markAllRead() async {
+    for (final i in inbox) {
+      i.read = true;
+    }
+    notifyListeners();
+    await _saveInbox();
+  }
+
+  Future<void> clearInbox() async {
+    inbox.clear();
+    notifyListeners();
+    await _saveInbox();
+  }
+
+  Future<void> _saveInbox() async {
+    await _prefs?.setString(_kInbox, jsonEncode(inbox.map((i) => i.toJson()).toList()));
+  }
+
+  // ---------------- Purchases ----------------
+  Future<void> addCredits(int amount) async {
+    credits += amount;
+    await _prefs?.setInt(_kCredits, credits);
+    notifyListeners();
+  }
+
+  Future<void> setPro(bool v) async {
+    isPro = v;
+    await _prefs?.setBool(_kPro, v);
     notifyListeners();
   }
 

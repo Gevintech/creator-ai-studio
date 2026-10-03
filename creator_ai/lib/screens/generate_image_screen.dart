@@ -8,6 +8,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/media_card.dart';
+import 'paywall_screen.dart';
 import 'shell_screen.dart';
 
 const _imageCost = 2;
@@ -59,7 +60,7 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
       return;
     }
     if (!state.spendCredits(_imageCost)) {
-      showToast(context, 'Not enough credits');
+      PaywallScreen.open(context, reason: 'You are out of credits. Get more to keep creating.');
       return;
     }
     setState(() => _generating = true);
@@ -78,6 +79,8 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
     if (!mounted) return;
     setState(() => _generating = false);
     showToast(context, 'Image created and added to Home');
+    final short = text.length > 60 ? '${text.substring(0, 60)}…' : text;
+    await state.notify('Your image is ready', '"$short" was added to your creations.', 'image');
   }
 
   @override

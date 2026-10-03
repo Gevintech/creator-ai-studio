@@ -6,6 +6,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'generate_image_screen.dart' show CreationStage, CompactChoice, PromptComposer, StudioHeader;
+import 'paywall_screen.dart';
 import 'shell_screen.dart';
 
 const _videoCost = 10;
@@ -54,7 +55,7 @@ class _GenerateVideoScreenState extends State<GenerateVideoScreen> {
       return;
     }
     if (!state.spendCredits(_videoCost)) {
-      showToast(context, 'Not enough credits');
+      PaywallScreen.open(context, reason: 'You are out of credits. Get more to keep creating.');
       return;
     }
     setState(() => _generating = true);
@@ -73,6 +74,8 @@ class _GenerateVideoScreenState extends State<GenerateVideoScreen> {
     if (!mounted) return;
     setState(() => _generating = false);
     showToast(context, 'Video created and added to Home');
+    final short = text.length > 60 ? '${text.substring(0, 60)}…' : text;
+    await state.notify('Your video is ready', '"$short" was added to your creations.', 'video');
   }
 
   @override
