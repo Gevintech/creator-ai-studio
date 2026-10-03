@@ -142,3 +142,26 @@ class AppNotification {
   final String ago;
   final IconData icon;
 }
+
+/// A message in the in-app notification inbox (stored on the device).
+class InboxItem {
+  InboxItem({required this.title, required this.body, required this.kind, required this.time, this.read = false});
+
+  final String title;
+  final String body;
+
+  /// 'video', 'image', 'credits', 'pro' or 'daily'.
+  final String kind;
+  final DateTime time;
+  bool read;
+
+  Map<String, dynamic> toJson() => {'title': title, 'body': body, 'kind': kind, 'time': time.toIso8601String(), 'read': read};
+
+  factory InboxItem.fromJson(Map<String, dynamic> j) => InboxItem(
+        title: j['title'] as String? ?? '',
+        body: j['body'] as String? ?? '',
+        kind: j['kind'] as String? ?? 'daily',
+        time: DateTime.tryParse(j['time'] as String? ?? '') ?? DateTime.now(),
+        read: j['read'] as bool? ?? false,
+      );
+}
