@@ -51,8 +51,8 @@ export async function db() {
 }
 
 function normalizeEmail(email: string) {
-  const [local, domain] = email.trim().toLowerCase().split("@");
-  let l = local.split("+")[0];
+  const [local = "", domain = ""] = email.trim().toLowerCase().split("@");
+  let l = local.split("+")[0] ?? "";
   if (domain === "gmail.com" || domain === "googlemail.com") l = l.replace(/\./g, "");
   return `${l}@${domain === "googlemail.com" ? "gmail.com" : domain}`;
 }
