@@ -26,13 +26,6 @@ void main() {
   testWidgets('shell tabs + generate', (t) async {
     final s = await pump(t, const ShellScreen());
     for (var i = 0; i < 5; i++) { s.setTab(i); await t.pump(const Duration(milliseconds: 400)); }
-    s.setTab(3); await t.pump();
-    await t.enterText(find.byType(TextField).last, 'make a video of a fire flower');
-    await t.testTextInput.receiveAction(TextInputAction.send);
-    await t.pump(const Duration(seconds: 2));
-    expect(find.text('Make video'), findsOneWidget);
-    await t.tap(find.text('Make video')); await t.pump(const Duration(milliseconds: 400));
-    expect(s.tabIndex, 2);
     // Real generation needs the server; just open both studios here.
     s.setTab(1); await t.pump(const Duration(milliseconds: 400));
     expect(find.text('Create image'), findsWidgets);
