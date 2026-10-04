@@ -18,6 +18,8 @@ export const CREDIT_PACKS: Record<string, { credits: number; name: string }> = {
   credits_premium_1500: { credits: 1500, name: "Premium" },
 };
 
+export const CHAT_MODEL = "google/gemini-2.5-flash-lite";
+export const CHAT_COST = 1;
 export const IMAGE_COST: Record<string, number> = { low: 5, medium: 10, high: 20 };
 export const VIDEO_COST: Record<string, number> = { "5_480p": 40, "10_480p": 80, "5_720p": 80, "10_720p": 170 };
 

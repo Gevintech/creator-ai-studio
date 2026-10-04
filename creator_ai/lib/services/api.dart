@@ -54,6 +54,9 @@ class Api {
   static Future<Map<String, dynamic>> generation(String id) =>
       _send((h) => http.get(Uri.parse('$_base/generation?id=$id'), headers: h));
 
+  static Future<Map<String, dynamic>> chat(List<Map<String, dynamic>> messages) =>
+      _send((h) => http.post(Uri.parse('$_base/chat'), headers: h, body: jsonEncode({'messages': messages})));
+
   static Future<Map<String, dynamic>> purchase(String productId, String token) => _send((h) => http.post(
         Uri.parse('$_base/purchase'),
         headers: h,
