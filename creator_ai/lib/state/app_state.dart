@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/assistant.dart';
 import '../data/models.dart';
+import '../data/sample_data.dart';
+import '../services/api.dart';
 import '../services/notification_service.dart';
 
 /// Single source of truth for the app. Everything is stored on the device.
@@ -25,7 +27,11 @@ class AppState extends ChangeNotifier {
 
   bool onboarded = false;
   String userName = 'Creator';
-  int credits = 120;
+  int credits = 0;
+  List<Map<String, dynamic>> ledger = [];
+  List<Map<String, dynamic>> generationHistory = [];
+  String? accountError;
+  String? _loadedUid;
   bool hdExports = true;
   bool saveToGallery = false;
   bool notifications = true;
@@ -46,7 +52,7 @@ class AppState extends ChangeNotifier {
     _prefs = p;
     onboarded = p.getBool(_kOnboarded) ?? false;
     userName = p.getString(_kName) ?? 'Creator';
-    credits = p.getInt(_kCredits) ?? 120;
+    credits = p.getInt(_kCredits) ?? 0;
     hdExports = p.getBool(_kHd) ?? true;
     saveToGallery = p.getBool(_kGallery) ?? false;
     notifications = p.getBool(_kNotify) ?? true;
@@ -191,12 +197,93 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------------- Creations ----------------
-  bool spendCredits(int amount) {
-    if (credits < amount) return false;
-    credits -= amount;
+  void setBalance(int v) {
+    credits = v < 0 ? 0 : v;
     _prefs?.setInt(_kCredits, credits);
     notifyListeners();
-    return true;
+  }
+
+  /// Loads balance and history once per signed-in user.
+  void ensureAccountLoaded(String uid) {
+    if (_loadedUid == uid) return;
+    _loadedUid = uid;
+    refreshAccount();
+  }
+
+  Future<void> refreshAccount() async {
+    try {
+      final r = await Api.me();
+      credits = (r['credits'] as num).toInt();
+      await _prefs?.setInt(_kCredits, credits);
+      ledger = List<Map<String, dynamic>>.from((r['ledger'] as List).map((e) => Map<String, dynamic>.from(e as Map)));
+      generationHistory =
+          List<Map<String, dynamic>>.from((r['generations'] as List).map((e) => Map<String, dynamic>.from(e as Map)));
+      accountError = null;
+      final trial = r['trialMessage'];
+      if (trial is String) await notify('Welcome to Creator Ai', trial, 'credits');
+    } on ApiError catch (e) {
+      accountError = e.message;
+    } catch (_) {}
+    notifyListeners();
+  }
+
+  /// Runs a real AI generation on the server. Returns null on success,
+  /// 'insufficient_credits', or a message to show.
+  Future<String?> generate({
+    required MediaType type,
+    required String prompt,
+    required Map<String, dynamic> options,
+    required String style,
+    required String aspect,
+  }) async {
+    final kind = type == MediaType.video ? 'video' : 'image';
+    String id;
+    try {
+      final r = await Api.generate({'kind': kind, 'prompt': prompt, ...options});
+      id = r['id'] as String;
+      setBalance((r['credits'] as num).toInt());
+    } on ApiError catch (e) {
+      if (e.credits != null) setBalance(e.credits!);
+      return e.code == 'insufficient_credits' ? 'insufficient_credits' : e.message;
+    }
+
+    final deadline = DateTime.now().add(const Duration(minutes: 20));
+    String? url;
+    while (DateTime.now().isBefore(deadline)) {
+      await Future<void>.delayed(Duration(seconds: type == MediaType.video ? 6 : 3));
+      try {
+        final s = await Api.generation(id);
+        setBalance((s['credits'] as num).toInt());
+        if (s['status'] == 'completed') {
+          url = s['url'] as String?;
+          break;
+        }
+        if (s['status'] == 'failed') {
+          refreshAccount();
+          return 'Generation failed. Your credits were refunded.';
+        }
+      } on ApiError catch (e) {
+        if (e.message.contains('sign in')) return e.message;
+      }
+    }
+    if (url == null) return 'Still working. Check Credits later; failed jobs are refunded automatically.';
+
+    await addCreations([
+      Creation(
+        id: id,
+        type: type,
+        prompt: prompt,
+        style: style,
+        asset: type == MediaType.image ? url : Assets.all[creations.length % Assets.all.length],
+        aspect: aspect,
+        createdAt: DateTime.now(),
+        mediaUrl: url,
+      ),
+    ]);
+    final short = prompt.length > 50 ? '${prompt.substring(0, 50)}…' : prompt;
+    await notify('Your $kind is ready', '"$short" · $credits credits left', kind);
+    refreshAccount();
+    return null;
   }
 
   Future<void> addCreations(List<Creation> items) async {

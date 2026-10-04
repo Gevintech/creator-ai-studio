@@ -80,8 +80,9 @@ class _CreditsScreenState extends State<CreditsScreen> {
                 ),
                 const SizedBox(height: 20),
                 SegmentSelector(
+                  label: 'History',
                   options: const ['Generations', 'Purchases'],
-                  selected: _tab == 0 ? 'Generations' : 'Purchases',
+                  value: _tab == 0 ? 'Generations' : 'Purchases',
                   onChanged: (v) => setState(() => _tab = v == 'Generations' ? 0 : 1),
                 ),
                 const SizedBox(height: 14),

@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../widgets/video_view.dart';
 
 class DetailScreen extends StatefulWidget {
   const DetailScreen({super.key, required this.media});
@@ -38,7 +39,9 @@ class _DetailScreenState extends State<DetailScreen> {
               const SizedBox(height: 16),
               GestureDetector(
                 onTap: isVideo ? () => setState(() => _playing = !_playing) : null,
-                child: ClipRRect(
+                child: isVideo && media.mediaUrl != null
+                    ? ClipRRect(borderRadius: BorderRadius.circular(32), child: VideoView(url: media.mediaUrl!))
+                    : ClipRRect(
                   borderRadius: BorderRadius.circular(32),
                   child: AspectRatio(
                     aspectRatio: 0.8,
@@ -48,7 +51,7 @@ class _DetailScreenState extends State<DetailScreen> {
                         AnimatedScale(
                           scale: _playing ? 1.08 : 1,
                           duration: const Duration(seconds: 6),
-                          child: Image.asset(media.asset, fit: BoxFit.cover),
+                          child: MediaImage(media.asset),
                         ),
                         if (isVideo)
                           Center(

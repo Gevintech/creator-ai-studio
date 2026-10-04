@@ -193,7 +193,7 @@ class CreationStage extends StatelessWidget {
                   return GestureDetector(
                     onTap: () => openDetail(context, item.toRef()),
                     child: Stack(fit: StackFit.expand, children: [
-                      Image.asset(item.asset, fit: BoxFit.cover),
+                      MediaImage(item.asset),
                       if (item.type == MediaType.video) const Center(child: PlayBadge()),
                     ]),
                   );
