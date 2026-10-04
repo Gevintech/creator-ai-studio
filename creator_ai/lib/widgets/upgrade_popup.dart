@@ -57,8 +57,9 @@ class UpgradePopup extends StatelessWidget {
                 label: 'Upgrade now',
                 icon: Icons.bolt_rounded,
                 onTap: () {
-                  Navigator.pop(context);
-                  PaywallScreen.open(context);
+                  final nav = Navigator.of(context);
+                  nav.pop();
+                  nav.push(MaterialPageRoute(builder: (_) => const PaywallScreen()));
                 },
               ),
               TextButton(
