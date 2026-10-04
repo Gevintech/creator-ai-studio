@@ -7,5 +7,7 @@
 - [x] Add a default boy avatar and complete the Profile settings UI
 - [x] Firebase email sign-in, verify email, reset password, account settings
 - [x] Payment screens (Google Play Pro plans + credit packs), creation-ready and daily notifications, invite friends
-- [ ] Create matching products in Google Play Console (needs user)
-- [ ] Connect live AI image/video/chat generation (needs user decision on provider/backend)
+- [x] Server credit billing: fal.ai image (openai/gpt-image-2) + video (Wan 3.0), trial, refunds, history
+- [ ] Create credit pack products in Google Play Console + add GOOGLE_PLAY_SERVICE_ACCOUNT (needs user)
+- [ ] Publish the project so the app's server address goes live (needs user)
+- [x] Connect live AI image/video generation (fal.ai)

@@ -173,7 +173,7 @@ class ProfileScreen extends StatelessWidget {
                             '${state.credits}',
                             style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800),
                           ),
-                          const Text('Tap for history', style: TextStyle(color: Colors.white70)),
+                          const Text('Credits never expire', style: TextStyle(color: Colors.white70)),
                         ],
                       ),
                     ),
