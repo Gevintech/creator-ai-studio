@@ -28,6 +28,7 @@ class AuthGate extends StatelessWidget {
           WidgetsBinding.instance.addPostFrameCallback((_) => state.setName(name));
         }
         if (!user.emailVerified) return VerifyEmailScreen(email: user.email ?? '');
+        WidgetsBinding.instance.addPostFrameCallback((_) => state.ensureAccountLoaded(user.uid));
         return const ShellScreen();
       },
     );

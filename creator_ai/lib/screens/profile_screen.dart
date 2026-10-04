@@ -8,6 +8,7 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import 'notifications_screen.dart';
 import 'onboarding_screen.dart';
+import 'credits_screen.dart';
 import 'paywall_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
@@ -172,7 +173,7 @@ class ProfileScreen extends StatelessWidget {
                             '${state.credits}',
                             style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800),
                           ),
-                          Text(state.isPro ? 'Pro plan' : 'Free plan', style: const TextStyle(color: Colors.white70)),
+                          const Text('Tap for history', style: TextStyle(color: Colors.white70)),
                         ],
                       ),
                     ),
@@ -183,7 +184,7 @@ class ProfileScreen extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                       ),
                       onPressed: () => PaywallScreen.open(context),
-                      child: Text(state.isPro ? 'Manage' : 'Go Pro', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      child: Text('Buy Credits', style: const TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ],
                 ),
@@ -253,7 +254,7 @@ class ProfileScreen extends StatelessWidget {
                     trailing: state.unreadCount > 0 ? '${state.unreadCount} new' : null,
                     onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen())),
                   ),
-                  _LinkRow(icon: Icons.workspace_premium_outlined, label: 'Plans & credits', onTap: () => PaywallScreen.open(context)),
+                  _LinkRow(icon: Icons.receipt_long_outlined, label: 'Credits & history', trailing: '${state.credits}', onTap: () => CreditsScreen.open(context)),
                 ]),
               ),
               const SizedBox(height: 20),
