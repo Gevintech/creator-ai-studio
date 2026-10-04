@@ -18,7 +18,7 @@ export const Route = createFileRoute("/api/public/app/generation")({
           const s = await falStatus(g.status_url);
           if (s.status === "COMPLETED") {
             const r = await falResult(g.response_url);
-            const url: string | undefined = r.ok ? (g.kind === "image" ? r.body.images?.[0]?.url : r.body.video?.url) : undefined;
+            const url: string | undefined = r.ok ? (g.kind === "image" ? r.body["images"]?.[0]?.url : r.body["video"]?.url) : undefined;
             if (url) {
               await sb.from("generations").update({ status: "completed", result_url: url, updated_at: new Date().toISOString() }).eq("id", id);
               g.status = "completed";

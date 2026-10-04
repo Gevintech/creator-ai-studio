@@ -36,7 +36,8 @@ export const Route = createFileRoute("/api/public/app/generate")({
         const b = parsed.data;
         await ensureAccount(user, request.headers.get("x-device-id"));
 
-        const cost = b.kind === "image" ? IMAGE_COST[b.quality] : VIDEO_COST[`${b.duration}_${b.resolution}`];
+        const cost = (b.kind === "image" ? IMAGE_COST[b.quality] : VIDEO_COST[`${b.duration}_${b.resolution}`]) ?? 0;
+        if (cost <= 0) return json({ error: "Invalid options." }, 400);
         const sb = await db();
         const { data: gen, error: insErr } = await sb
           .from("generations")
