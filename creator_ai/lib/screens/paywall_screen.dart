@@ -133,6 +133,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     const SizedBox(height: 10),
                     const GlassPanel(
                       child: Column(children: [
+                        _CostRow('Chat message', 1),
                         _CostRow('Image · low quality', 5),
                         _CostRow('Image · medium quality', 10),
                         _CostRow('Image · high quality', 20),
