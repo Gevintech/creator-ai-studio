@@ -10,33 +10,89 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiPublicAppGenerateRouteImport } from './routes/api/public/app/generate'
+import { Route as ApiPublicAppGenerationRouteImport } from './routes/api/public/app/generation'
+import { Route as ApiPublicAppMeRouteImport } from './routes/api/public/app/me'
+import { Route as ApiPublicAppPurchaseRouteImport } from './routes/api/public/app/purchase'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAppGenerateRoute = ApiPublicAppGenerateRouteImport.update({
+  id: '/api/public/app/generate',
+  path: '/api/public/app/generate',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAppGenerationRoute = ApiPublicAppGenerationRouteImport.update({
+  id: '/api/public/app/generation',
+  path: '/api/public/app/generation',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAppMeRoute = ApiPublicAppMeRouteImport.update({
+  id: '/api/public/app/me',
+  path: '/api/public/app/me',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAppPurchaseRoute = ApiPublicAppPurchaseRouteImport.update({
+  id: '/api/public/app/purchase',
+  path: '/api/public/app/purchase',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/public/app/generate': typeof ApiPublicAppGenerateRoute
+  '/api/public/app/generation': typeof ApiPublicAppGenerationRoute
+  '/api/public/app/me': typeof ApiPublicAppMeRoute
+  '/api/public/app/purchase': typeof ApiPublicAppPurchaseRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/public/app/generate': typeof ApiPublicAppGenerateRoute
+  '/api/public/app/generation': typeof ApiPublicAppGenerationRoute
+  '/api/public/app/me': typeof ApiPublicAppMeRoute
+  '/api/public/app/purchase': typeof ApiPublicAppPurchaseRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/public/app/generate': typeof ApiPublicAppGenerateRoute
+  '/api/public/app/generation': typeof ApiPublicAppGenerationRoute
+  '/api/public/app/me': typeof ApiPublicAppMeRoute
+  '/api/public/app/purchase': typeof ApiPublicAppPurchaseRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/api/public/app/generate'
+    | '/api/public/app/generation'
+    | '/api/public/app/me'
+    | '/api/public/app/purchase'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/api/public/app/generate'
+    | '/api/public/app/generation'
+    | '/api/public/app/me'
+    | '/api/public/app/purchase'
+  id:
+    | '__root__'
+    | '/'
+    | '/api/public/app/generate'
+    | '/api/public/app/generation'
+    | '/api/public/app/me'
+    | '/api/public/app/purchase'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiPublicAppGenerateRoute: typeof ApiPublicAppGenerateRoute
+  ApiPublicAppGenerationRoute: typeof ApiPublicAppGenerationRoute
+  ApiPublicAppMeRoute: typeof ApiPublicAppMeRoute
+  ApiPublicAppPurchaseRoute: typeof ApiPublicAppPurchaseRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +104,43 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/app/generate': {
+      id: '/api/public/app/generate'
+      path: '/api/public/app/generate'
+      fullPath: '/api/public/app/generate'
+      preLoaderRoute: typeof ApiPublicAppGenerateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/app/generation': {
+      id: '/api/public/app/generation'
+      path: '/api/public/app/generation'
+      fullPath: '/api/public/app/generation'
+      preLoaderRoute: typeof ApiPublicAppGenerationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/app/me': {
+      id: '/api/public/app/me'
+      path: '/api/public/app/me'
+      fullPath: '/api/public/app/me'
+      preLoaderRoute: typeof ApiPublicAppMeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/app/purchase': {
+      id: '/api/public/app/purchase'
+      path: '/api/public/app/purchase'
+      fullPath: '/api/public/app/purchase'
+      preLoaderRoute: typeof ApiPublicAppPurchaseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiPublicAppGenerateRoute: ApiPublicAppGenerateRoute,
+  ApiPublicAppGenerationRoute: ApiPublicAppGenerationRoute,
+  ApiPublicAppMeRoute: ApiPublicAppMeRoute,
+  ApiPublicAppPurchaseRoute: ApiPublicAppPurchaseRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
