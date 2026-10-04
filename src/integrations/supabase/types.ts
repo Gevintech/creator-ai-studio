@@ -14,13 +14,151 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      accounts: {
+        Row: {
+          created_at: string
+          credits: number
+          email: string
+          trial_granted: boolean
+          uid: string
+        }
+        Insert: {
+          created_at?: string
+          credits?: number
+          email: string
+          trial_granted?: boolean
+          uid: string
+        }
+        Update: {
+          created_at?: string
+          credits?: number
+          email?: string
+          trial_granted?: boolean
+          uid?: string
+        }
+        Relationships: []
+      }
+      credit_ledger: {
+        Row: {
+          balance_after: number
+          created_at: string
+          delta: number
+          description: string
+          id: string
+          kind: string
+          ref: string | null
+          uid: string
+        }
+        Insert: {
+          balance_after: number
+          created_at?: string
+          delta: number
+          description?: string
+          id?: string
+          kind: string
+          ref?: string | null
+          uid: string
+        }
+        Update: {
+          balance_after?: number
+          created_at?: string
+          delta?: number
+          description?: string
+          id?: string
+          kind?: string
+          ref?: string | null
+          uid?: string
+        }
+        Relationships: []
+      }
+      generations: {
+        Row: {
+          cost: number
+          created_at: string
+          error: string | null
+          id: string
+          kind: string
+          options: Json
+          prompt: string
+          refunded: boolean
+          response_url: string | null
+          result_url: string | null
+          status: string
+          status_url: string | null
+          uid: string
+          updated_at: string
+        }
+        Insert: {
+          cost: number
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind: string
+          options?: Json
+          prompt: string
+          refunded?: boolean
+          response_url?: string | null
+          result_url?: string | null
+          status?: string
+          status_url?: string | null
+          uid: string
+          updated_at?: string
+        }
+        Update: {
+          cost?: number
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind?: string
+          options?: Json
+          prompt?: string
+          refunded?: boolean
+          response_url?: string | null
+          result_url?: string | null
+          status?: string
+          status_url?: string | null
+          uid?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      trial_claims: {
+        Row: {
+          created_at: string
+          key: string
+          uid: string
+        }
+        Insert: {
+          created_at?: string
+          key: string
+          uid: string
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          uid?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      apply_credits: {
+        Args: {
+          _delta: number
+          _description: string
+          _kind: string
+          _ref: string
+          _uid: string
+        }
+        Returns: number
+      }
+      refund_generation: {
+        Args: { _error: string; _id: string }
+        Returns: undefined
+      }
     }
     Enums: {
       [_ in never]: never
