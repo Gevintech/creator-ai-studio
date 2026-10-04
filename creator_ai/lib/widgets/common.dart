@@ -497,3 +497,29 @@ void showToast(BuildContext context, String message) {
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message), duration: const Duration(seconds: 2)));
 }
+
+/// Shows a bundled asset or a remote image from the AI service.
+class MediaImage extends StatelessWidget {
+  const MediaImage(this.src, {super.key, this.fit = BoxFit.cover});
+  final String src;
+  final BoxFit fit;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!src.startsWith('http')) return Image.asset(src, fit: fit);
+    return Image.network(
+      src,
+      fit: fit,
+      loadingBuilder: (c, child, p) => p == null
+          ? child
+          : const ColoredBox(
+              color: AppColors.surface,
+              child: Center(child: CircularProgressIndicator(color: AppColors.amber, strokeWidth: 3)),
+            ),
+      errorBuilder: (_, __, ___) => const ColoredBox(
+        color: AppColors.surface,
+        child: Center(child: Icon(Icons.broken_image_outlined, color: AppColors.muted)),
+      ),
+    );
+  }
+}

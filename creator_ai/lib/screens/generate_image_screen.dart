@@ -8,10 +8,11 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/media_card.dart';
+import 'credits_screen.dart';
 import 'paywall_screen.dart';
 import 'shell_screen.dart';
 
-const _imageCost = 2;
+const _imageCosts = {'Low': 5, 'Medium': 10, 'High': 20};
 
 class GenerateImageScreen extends StatefulWidget {
   const GenerateImageScreen({super.key, this.onBack});
@@ -26,6 +27,7 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
   final _prompt = TextEditingController();
   String _style = 'Cinematic';
   String _aspect = '1:1';
+  String _quality = 'Low';
   bool _generating = false;
 
   @override
@@ -55,32 +57,32 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
     FocusScope.of(context).unfocus();
     final state = AppScope.read(context);
     final text = _prompt.text.trim();
-    if (text.isEmpty) {
+    if (text.length < 3) {
       showToast(context, 'Describe the image you want');
       return;
     }
-    if (!state.spendCredits(_imageCost)) {
-      PaywallScreen.open(context, reason: 'You are out of credits. Get more to keep creating.');
+    final cost = _imageCosts[_quality]!;
+    if (state.credits < cost) {
+      PaywallScreen.open(context, reason: 'This image needs $cost credits. You have ${state.credits}.');
       return;
     }
     setState(() => _generating = true);
-    await Future<void>.delayed(const Duration(milliseconds: 2200));
-    if (!mounted) return;
-    final creation = Creation(
-      id: 'img-${DateTime.now().microsecondsSinceEpoch}',
+    final err = await state.generate(
       type: MediaType.image,
-      prompt: text,
-      style: _style,
-      asset: Assets.all[state.creations.length % Assets.all.length],
+      prompt: _style == 'None' ? text : '$text, $_style style',
+      options: {'quality': _quality.toLowerCase(), 'aspect': _aspect},
+      style: '$_style · $_quality',
       aspect: _aspect,
-      createdAt: DateTime.now(),
     );
-    await state.addCreations([creation]);
     if (!mounted) return;
     setState(() => _generating = false);
-    showToast(context, 'Image created and added to Home');
-    final short = text.length > 60 ? '${text.substring(0, 60)}…' : text;
-    await state.notify('Your image is ready', '"$short" was added to your creations.', 'image');
+    if (err == 'insufficient_credits') {
+      PaywallScreen.open(context, reason: 'You need more credits for this image.');
+    } else if (err != null) {
+      showToast(context, err);
+    } else {
+      showToast(context, 'Image ready · ${state.credits} credits left');
+    }
   }
 
   @override
@@ -117,6 +119,8 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
                   children: [
                     Expanded(child: CompactChoice(value: _style, options: imageStyles.take(4).toList(), onChanged: (v) => setState(() => _style = v))),
                     const SizedBox(width: 8),
+                    Expanded(child: CompactChoice(value: _quality, options: _imageCosts.keys.toList(), onChanged: (v) => setState(() => _quality = v))),
+                    const SizedBox(width: 8),
                     Expanded(child: CompactChoice(value: _aspect, options: const ['1:1', '4:5', '9:16'], onChanged: (v) => setState(() => _aspect = v))),
                   ],
                 ),
@@ -127,7 +131,8 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
                 hint: 'Describe the image you want to create...',
                 loading: _generating,
                 buttonLabel: 'Create image',
-                cost: _imageCost,
+                cost: _imageCosts[_quality]!,
+                balance: state.credits,
                 leadingIcon: Icons.casino_outlined,
                 leadingTooltip: 'Surprise me',
                 onLeading: _surprise,
@@ -159,8 +164,19 @@ class StudioHeader extends StatelessWidget {
           Container(width: 38, height: 38, decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppColors.amberGradient), child: Icon(icon, color: Colors.white, size: 20)),
           const SizedBox(width: 10),
           Expanded(child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800))),
-          const Icon(Icons.bolt_rounded, size: 17, color: AppColors.amberLight),
-          Text('$credits', style: const TextStyle(fontWeight: FontWeight.w800)),
+          GestureDetector(
+            onTap: () => CreditsScreen.open(context),
+            child: GlassPanel(
+              radius: 18,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.bolt_rounded, size: 17, color: AppColors.amberLight),
+                Text('$credits', style: const TextStyle(fontWeight: FontWeight.w800)),
+                const SizedBox(width: 4),
+                const Icon(Icons.add_circle_rounded, size: 16, color: AppColors.amberLight),
+              ]),
+            ),
+          ),
         ],
       ),
     );
@@ -193,7 +209,7 @@ class CreationStage extends StatelessWidget {
                   return GestureDetector(
                     onTap: () => openDetail(context, item.toRef()),
                     child: Stack(fit: StackFit.expand, children: [
-                      Image.asset(item.asset, fit: BoxFit.cover),
+                      MediaImage(item.asset),
                       if (item.type == MediaType.video) const Center(child: PlayBadge()),
                     ]),
                   );
@@ -244,12 +260,13 @@ class CompactChoice extends StatelessWidget {
 }
 
 class PromptComposer extends StatelessWidget {
-  const PromptComposer({super.key, required this.controller, required this.hint, required this.loading, required this.buttonLabel, required this.cost, required this.leadingIcon, required this.leadingTooltip, required this.onLeading, required this.onCreate});
+  const PromptComposer({super.key, required this.controller, required this.hint, required this.loading, required this.buttonLabel, required this.cost, this.balance, required this.leadingIcon, required this.leadingTooltip, required this.onLeading, required this.onCreate});
   final TextEditingController controller;
   final String hint;
   final bool loading;
   final String buttonLabel;
   final int cost;
+  final int? balance;
   final IconData leadingIcon;
   final String leadingTooltip;
   final VoidCallback onLeading;
@@ -266,7 +283,7 @@ class PromptComposer extends StatelessWidget {
           Row(children: [
             CircleIconButton(icon: leadingIcon, size: 40, tooltip: leadingTooltip, onTap: onLeading),
             const SizedBox(width: 8),
-            Text('$cost credits', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
+            Text(balance == null ? '$cost credits' : '$cost credits · ${balance! - cost >= 0 ? '${balance! - cost} left after' : 'need ${cost - balance!} more'}', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
             const Spacer(),
             SizedBox(width: 142, child: AmberButton(label: loading ? 'Creating...' : buttonLabel, height: 44, icon: Icons.auto_awesome_rounded, onTap: loading ? null : onCreate)),
           ]),

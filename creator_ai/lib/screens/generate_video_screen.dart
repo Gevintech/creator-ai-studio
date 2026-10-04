@@ -9,7 +9,7 @@ import 'generate_image_screen.dart' show CreationStage, CompactChoice, PromptCom
 import 'paywall_screen.dart';
 import 'shell_screen.dart';
 
-const _videoCost = 10;
+const _videoCosts = {'5s_480p': 40, '10s_480p': 80, '5s_720p': 80, '10s_720p': 170};
 
 class GenerateVideoScreen extends StatefulWidget {
   const GenerateVideoScreen({super.key, this.onBack});
@@ -23,6 +23,8 @@ class _GenerateVideoScreenState extends State<GenerateVideoScreen> {
   final _prompt = TextEditingController();
   String _duration = '5s';
   String _aspect = '16:9';
+  String _resolution = '480p';
+  int get _cost => _videoCosts['${_duration}_$_resolution']!;
   bool _generating = false;
 
   @override
@@ -50,32 +52,32 @@ class _GenerateVideoScreenState extends State<GenerateVideoScreen> {
     FocusScope.of(context).unfocus();
     final state = AppScope.read(context);
     final text = _prompt.text.trim();
-    if (text.isEmpty) {
+    if (text.length < 3) {
       showToast(context, 'Describe the video you want');
       return;
     }
-    if (!state.spendCredits(_videoCost)) {
-      PaywallScreen.open(context, reason: 'You are out of credits. Get more to keep creating.');
+    final cost = _cost;
+    if (state.credits < cost) {
+      PaywallScreen.open(context, reason: 'This video needs $cost credits. You have ${state.credits}.');
       return;
     }
     setState(() => _generating = true);
-    await Future<void>.delayed(const Duration(milliseconds: 2800));
-    if (!mounted) return;
-    final creation = Creation(
-      id: 'vid-${DateTime.now().microsecondsSinceEpoch}',
+    final err = await state.generate(
       type: MediaType.video,
       prompt: text,
-      style: 'AI video',
-      asset: Assets.all[state.creations.length % Assets.all.length],
+      options: {'duration': _duration == '10s' ? 10 : 5, 'resolution': _resolution, 'aspect': _aspect},
+      style: 'AI video · $_resolution',
       aspect: '$_aspect · $_duration',
-      createdAt: DateTime.now(),
     );
-    await state.addCreations([creation]);
     if (!mounted) return;
     setState(() => _generating = false);
-    showToast(context, 'Video created and added to Home');
-    final short = text.length > 60 ? '${text.substring(0, 60)}…' : text;
-    await state.notify('Your video is ready', '"$short" was added to your creations.', 'video');
+    if (err == 'insufficient_credits') {
+      PaywallScreen.open(context, reason: 'You need more credits for this video.');
+    } else if (err != null) {
+      showToast(context, err);
+    } else {
+      showToast(context, 'Video ready · ${state.credits} credits left');
+    }
   }
 
   @override
@@ -97,7 +99,9 @@ class _GenerateVideoScreenState extends State<GenerateVideoScreen> {
               const SizedBox(height: 10),
               if (!keyboardOpen) ...[
                 Row(children: [
-                  Expanded(child: CompactChoice(value: _duration, options: const ['5s', '10s', '15s'], onChanged: (v) => setState(() => _duration = v))),
+                  Expanded(child: CompactChoice(value: _duration, options: const ['5s', '10s'], onChanged: (v) => setState(() => _duration = v))),
+                  const SizedBox(width: 8),
+                  Expanded(child: CompactChoice(value: _resolution, options: const ['480p', '720p'], onChanged: (v) => setState(() => _resolution = v))),
                   const SizedBox(width: 8),
                   Expanded(child: CompactChoice(value: _aspect, options: const ['16:9', '9:16', '1:1'], onChanged: (v) => setState(() => _aspect = v))),
                 ]),
@@ -108,7 +112,8 @@ class _GenerateVideoScreenState extends State<GenerateVideoScreen> {
                 hint: 'Describe the video you want to create...',
                 loading: _generating,
                 buttonLabel: 'Create video',
-                cost: _videoCost,
+                cost: _cost,
+                balance: state.credits,
                 leadingIcon: Icons.auto_fix_high_rounded,
                 leadingTooltip: 'Enhance prompt',
                 onLeading: _enhance,

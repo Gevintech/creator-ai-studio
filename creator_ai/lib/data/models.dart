@@ -11,6 +11,7 @@ class MediaRef {
     required this.asset,
     required this.type,
     this.subtitle = '',
+    this.mediaUrl,
   });
 
   final String id;
@@ -19,6 +20,9 @@ class MediaRef {
   final String asset;
   final MediaType type;
   final String subtitle;
+
+  /// Remote file from the AI service (image or video), when available.
+  final String? mediaUrl;
 }
 
 class FeedItem {
@@ -61,8 +65,10 @@ class Creation {
     required this.asset,
     required this.aspect,
     required this.createdAt,
+    this.mediaUrl,
   });
 
+  final String? mediaUrl;
   final String id;
   final MediaType type;
   final String prompt;
@@ -78,6 +84,7 @@ class Creation {
         asset: asset,
         type: type,
         subtitle: '$style  ·  $aspect',
+        mediaUrl: mediaUrl,
       );
 
   Map<String, dynamic> toJson() => {
@@ -88,6 +95,7 @@ class Creation {
         'asset': asset,
         'aspect': aspect,
         'createdAt': createdAt.toIso8601String(),
+        if (mediaUrl != null) 'mediaUrl': mediaUrl,
       };
 
   factory Creation.fromJson(Map<String, dynamic> json) => Creation(
@@ -98,6 +106,7 @@ class Creation {
         asset: json['asset'] as String,
         aspect: (json['aspect'] ?? '1:1') as String,
         createdAt: DateTime.tryParse((json['createdAt'] ?? '') as String) ?? DateTime.now(),
+        mediaUrl: json['mediaUrl'] as String?,
       );
 }
 
