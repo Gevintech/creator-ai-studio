@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ApiPublicAppChatRouteImport } from './routes/api/public/app/chat'
 import { Route as ApiPublicAppGenerateRouteImport } from './routes/api/public/app/generate'
 import { Route as ApiPublicAppGenerationRouteImport } from './routes/api/public/app/generation'
 import { Route as ApiPublicAppMeRouteImport } from './routes/api/public/app/me'
@@ -18,6 +19,11 @@ import { Route as ApiPublicAppPurchaseRouteImport } from './routes/api/public/ap
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAppChatRoute = ApiPublicAppChatRouteImport.update({
+  id: '/api/public/app/chat',
+  path: '/api/public/app/chat',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicAppGenerateRoute = ApiPublicAppGenerateRouteImport.update({
@@ -43,6 +49,7 @@ const ApiPublicAppPurchaseRoute = ApiPublicAppPurchaseRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/api/public/app/chat': typeof ApiPublicAppChatRoute
   '/api/public/app/generate': typeof ApiPublicAppGenerateRoute
   '/api/public/app/generation': typeof ApiPublicAppGenerationRoute
   '/api/public/app/me': typeof ApiPublicAppMeRoute
@@ -50,6 +57,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/api/public/app/chat': typeof ApiPublicAppChatRoute
   '/api/public/app/generate': typeof ApiPublicAppGenerateRoute
   '/api/public/app/generation': typeof ApiPublicAppGenerationRoute
   '/api/public/app/me': typeof ApiPublicAppMeRoute
@@ -58,6 +66,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/api/public/app/chat': typeof ApiPublicAppChatRoute
   '/api/public/app/generate': typeof ApiPublicAppGenerateRoute
   '/api/public/app/generation': typeof ApiPublicAppGenerationRoute
   '/api/public/app/me': typeof ApiPublicAppMeRoute
@@ -67,6 +76,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/api/public/app/chat'
     | '/api/public/app/generate'
     | '/api/public/app/generation'
     | '/api/public/app/me'
@@ -74,6 +84,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/api/public/app/chat'
     | '/api/public/app/generate'
     | '/api/public/app/generation'
     | '/api/public/app/me'
@@ -81,6 +92,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/api/public/app/chat'
     | '/api/public/app/generate'
     | '/api/public/app/generation'
     | '/api/public/app/me'
@@ -89,6 +101,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ApiPublicAppChatRoute: typeof ApiPublicAppChatRoute
   ApiPublicAppGenerateRoute: typeof ApiPublicAppGenerateRoute
   ApiPublicAppGenerationRoute: typeof ApiPublicAppGenerationRoute
   ApiPublicAppMeRoute: typeof ApiPublicAppMeRoute
@@ -102,6 +115,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/app/chat': {
+      id: '/api/public/app/chat'
+      path: '/api/public/app/chat'
+      fullPath: '/api/public/app/chat'
+      preLoaderRoute: typeof ApiPublicAppChatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/app/generate': {
@@ -137,6 +157,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ApiPublicAppChatRoute: ApiPublicAppChatRoute,
   ApiPublicAppGenerateRoute: ApiPublicAppGenerateRoute,
   ApiPublicAppGenerationRoute: ApiPublicAppGenerationRoute,
   ApiPublicAppMeRoute: ApiPublicAppMeRoute,

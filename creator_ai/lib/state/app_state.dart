@@ -4,7 +4,6 @@ import 'dart:convert';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import '../data/assistant.dart';
 import '../data/models.dart';
 import '../data/sample_data.dart';
 import '../services/api.dart';
@@ -311,11 +310,37 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     await _saveChat();
 
-    await Future<void>.delayed(const Duration(milliseconds: 1400));
-    messages.add(ChatMessage(fromUser: false, text: CreativeAssistant.reply(value), time: DateTime.now()));
+    String reply;
+    try {
+      final recent = messages.length > 12 ? messages.sublist(messages.length - 12) : messages;
+      final r = await Api.chat(recent.map((m) => {'fromUser': m.fromUser, 'text': m.text}).toList());
+      reply = r['reply'] as String;
+      setBalance((r['credits'] as num).toInt());
+    } on ApiError catch (e) {
+      if (e.credits != null) setBalance(e.credits!);
+      if (e.code == 'insufficient_credits') {
+        chatNeedsCredits = true;
+        reply = 'You are out of credits. Each message costs 1 credit - tap Buy credits to keep chatting.';
+      } else {
+        reply = e.message;
+      }
+    }
+    messages.add(ChatMessage(fromUser: false, text: reply, time: DateTime.now()));
     assistantTyping = false;
     notifyListeners();
     await _saveChat();
+  }
+
+  /// Set when a chat message failed for lack of credits; the chat page opens Buy credits.
+  bool chatNeedsCredits = false;
+
+  // ---------------- Upgrade reminder ----------------
+  /// True at most once per day, so the upgrade popup never nags.
+  bool shouldShowUpgrade() {
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    if (_prefs?.getString('upgrade_shown') == today) return false;
+    _prefs?.setString('upgrade_shown', today);
+    return true;
   }
 
   Future<void> clearChat() async {

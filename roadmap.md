@@ -9,5 +9,6 @@
 - [x] Payment screens (Google Play Pro plans + credit packs), creation-ready and daily notifications, invite friends
 - [x] Server credit billing: fal.ai image (openai/gpt-image-2) + video (Wan 3.0), trial, refunds, history
 - [ ] Create credit pack products in Google Play Console + add GOOGLE_PLAY_SERVICE_ACCOUNT (needs user)
+- [x] Chat via fal.ai any-llm (1 credit) + daily Go Premium popup
 - [ ] Publish the project so the app's server address goes live (needs user)
 - [x] Connect live AI image/video generation (fal.ai)

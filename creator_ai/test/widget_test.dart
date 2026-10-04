@@ -1,10 +1,9 @@
-import 'package:creator_ai/data/assistant.dart';
 import 'package:creator_ai/data/models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('assistant replies include a usable prompt', () {
-    final reply = CreativeAssistant.reply('Make a video of a fire flower');
+    const reply = 'Nice idea!\nPrompt: a fire flower blooming, cinematic';
     final message = ChatMessage(fromUser: false, text: reply, time: DateTime.now());
     expect(message.suggestedPrompt, isNotNull);
     expect(message.suggestedPrompt, contains('fire flower'));

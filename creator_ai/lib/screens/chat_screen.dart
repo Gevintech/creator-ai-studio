@@ -5,6 +5,7 @@ import '../data/models.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import 'paywall_screen.dart';
 import 'shell_screen.dart';
 
 class ChatScreen extends StatefulWidget {
@@ -33,8 +34,14 @@ class _ChatScreenState extends State<ChatScreen> {
   void _send([String? text]) {
     final value = (text ?? _input.text).trim();
     if (value.isEmpty) return;
-    AppScope.read(context).sendChat(value);
+    final state = AppScope.read(context);
     _input.clear();
+    state.sendChat(value).then((_) {
+      if (mounted && state.chatNeedsCredits) {
+        state.chatNeedsCredits = false;
+        PaywallScreen.open(context, reason: 'You are out of credits. Get more to keep chatting.');
+      }
+    });
   }
 
   Future<void> _confirmClear() async {
