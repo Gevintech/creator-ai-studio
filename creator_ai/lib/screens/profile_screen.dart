@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:share_plus/share_plus.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../services/auth_service.dart';
 import '../state/app_state.dart';
@@ -57,6 +59,66 @@ class ProfileScreen extends StatelessWidget {
             Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
             const SizedBox(height: 12),
             Text(body, style: const TextStyle(color: AppColors.muted, height: 1.5)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static const supportEmail = 'Gevintechsolutions@gmail.com';
+
+  Future<void> _contactSupport(BuildContext context) async {
+    final uri = Uri(
+      scheme: 'mailto',
+      path: supportEmail,
+      query: 'subject=${Uri.encodeComponent('Creator Ai support')}&body=${Uri.encodeComponent('Account: ${_email() ?? ''}\n\n')}',
+    );
+    var opened = false;
+    try {
+      opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!opened) {
+      await Clipboard.setData(const ClipboardData(text: supportEmail));
+      if (context.mounted) showToast(context, 'No email app found. Address copied: $supportEmail');
+    }
+  }
+
+  void _helpCenter(BuildContext context) {
+    const faq = [
+      ('How do credits work?', 'Images cost 5-20 credits, videos 40-170, and each chat message 1. Credits never expire.'),
+      ('My creation failed', 'Failed images and videos are refunded automatically. Check Credits & history.'),
+      ('I paid but have no credits', 'Open Buy credits and tap Retry on the status card. Your payment stays safe until the credits are confirmed.'),
+      ('Where are my creations?', 'Recent work is on Home and in My creations. Turn on "Save to gallery" to keep copies on your phone.'),
+      ('How do I delete my account?', 'Profile > Delete account removes your sign-in permanently.'),
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfaceHigh,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (c) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: 0.7,
+        builder: (_, scroll) => ListView(
+          controller: scroll,
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 30),
+          children: [
+            const Text('Help center', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 8),
+            for (final f in faq)
+              Theme(
+                data: Theme.of(c).copyWith(dividerColor: Colors.transparent),
+                child: ExpansionTile(
+                  tilePadding: EdgeInsets.zero,
+                  title: Text(f.$1, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  children: [Align(alignment: Alignment.centerLeft, child: Text(f.$2, style: const TextStyle(color: AppColors.muted, height: 1.5)))],
+                ),
+              ),
+            const SizedBox(height: 12),
+            AmberButton(label: 'Email support', icon: Icons.mail_outline_rounded, onTap: () {
+              Navigator.pop(c);
+              _contactSupport(context);
+            }),
           ],
         ),
       ),
@@ -196,12 +258,6 @@ class ProfileScreen extends StatelessWidget {
                 child: Column(
                   children: [
                     _SwitchRow(
-                      icon: Icons.hd_rounded,
-                      label: 'HD exports',
-                      value: state.hdExports,
-                      onChanged: state.setHdExports,
-                    ),
-                    _SwitchRow(
                       icon: Icons.photo_library_outlined,
                       label: 'Save to gallery automatically',
                       value: state.saveToGallery,
@@ -276,12 +332,13 @@ class ProfileScreen extends StatelessWidget {
                     _LinkRow(
                       icon: Icons.help_outline_rounded,
                       label: 'Help center',
-                      onTap: () => _info(context, 'Help center', 'Find answers about creating, saving, exporting and managing your work in Creator Ai.'),
+                      onTap: () => _helpCenter(context),
                     ),
                     _LinkRow(
                       icon: Icons.mail_outline_rounded,
                       label: 'Contact support',
-                      onTap: () => _info(context, 'Contact support', 'Support messaging will be available before the Play Store release.'),
+                      trailing: 'Email',
+                      onTap: () => _contactSupport(context),
                     ),
                     _LinkRow(
                       icon: Icons.privacy_tip_outlined,
@@ -289,8 +346,10 @@ class ProfileScreen extends StatelessWidget {
                       onTap: () => _info(
                         context,
                         'Privacy policy',
-                        'Your chats, creations and settings are stored only on this device. '
-                            'Nothing is uploaded until you choose to share it.',
+                        'We store your account email, credit balance, purchases and creation history to run the app. '
+                            'Prompts and chat messages are sent to our AI provider (fal.ai) only to produce your results. '
+                            'Chats and settings stay on your device. We never sell your data. '
+                            'Delete your account anytime in Profile. Questions: $supportEmail',
                       ),
                     ),
                     _LinkRow(
@@ -299,7 +358,9 @@ class ProfileScreen extends StatelessWidget {
                       onTap: () => _info(
                         context,
                         'Terms of use',
-                        'Use Creator Ai responsibly. Do not create content that is illegal, hateful or infringes on the rights of others.',
+                        'Use Creator Ai responsibly. Do not create content that is illegal, hateful, sexual involving minors, '
+                            'or that infringes on the rights of others. Credits are digital goods, never expire and are non-refundable '
+                            'except where Google Play policy or law requires. AI results may be inaccurate.',
                       ),
                     ),
                     _LinkRow(

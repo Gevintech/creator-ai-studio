@@ -1,7 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/widgets.dart';
+import 'package:gal/gal.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/models.dart';
@@ -279,10 +283,32 @@ class AppState extends ChangeNotifier {
         mediaUrl: url,
       ),
     ]);
+    if (saveToGallery) await _saveToGallery(url, type);
     final short = prompt.length > 50 ? '${prompt.substring(0, 50)}…' : prompt;
     await notify('Your $kind is ready', '"$short" · $credits credits left', kind);
     refreshAccount();
     return null;
+  }
+
+  /// Downloads a finished creation into the phone's gallery (Creator Ai album).
+  Future<bool> _saveToGallery(String url, MediaType type) async {
+    try {
+      if (!await Gal.hasAccess(toAlbum: true) && !await Gal.requestAccess(toAlbum: true)) return false;
+      final res = await http.get(Uri.parse(url));
+      if (res.statusCode != 200) return false;
+      if (type == MediaType.image) {
+        await Gal.putImageBytes(res.bodyBytes, album: 'Creator Ai');
+      } else {
+        final dir = await getTemporaryDirectory();
+        final file = File('${dir.path}/creator_${DateTime.now().millisecondsSinceEpoch}.mp4');
+        await file.writeAsBytes(res.bodyBytes);
+        await Gal.putVideo(file.path, album: 'Creator Ai');
+        await file.delete();
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> addCreations(List<Creation> items) async {

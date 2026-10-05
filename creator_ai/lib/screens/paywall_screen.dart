@@ -28,9 +28,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
     super.initState();
     _store = PurchaseService(
       onCredited: _credited,
-      onError: (m) {
-        if (mounted) showToast(context, m);
-      },
+      onError: (_) {}, // shown in the status banner
     );
     _store.start().whenComplete(() {
       if (mounted) setState(() => _loading = false);
@@ -149,13 +147,30 @@ class _PaywallScreenState extends State<PaywallScreen> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
                 child: Column(children: [
-                  _loading
-                      ? const SizedBox(height: 58, child: Center(child: CircularProgressIndicator(color: AppColors.amber)))
-                      : AmberButton(
-                          label: 'Buy ${Products.packs[_selected]!.credits} credits · ${_price(_selected)}',
-                          icon: Icons.lock_rounded,
-                          onTap: () => _store.buy(_selected),
-                        ),
+                  ValueListenableBuilder<PurchaseStatusInfo>(
+                    valueListenable: _store.status,
+                    builder: (_, st, __) => _StatusBanner(
+                      status: st,
+                      onRetry: _store.retry,
+                      onDismiss: _store.dismiss,
+                    ),
+                  ),
+                  if (_loading)
+                    const SizedBox(height: 58, child: Center(child: CircularProgressIndicator(color: AppColors.amber)))
+                  else
+                    ValueListenableBuilder<PurchaseStatusInfo>(
+                      valueListenable: _store.status,
+                      builder: (_, st, __) {
+                        final busy = st.phase == PurchasePhase.buying || st.phase == PurchasePhase.verifying;
+                        return AmberButton(
+                          label: busy
+                              ? (st.phase == PurchasePhase.verifying ? 'Confirming credits…' : 'Opening Google Play…')
+                              : 'Buy ${Products.packs[_selected]!.credits} credits · ${_price(_selected)}',
+                          icon: busy ? Icons.hourglass_top_rounded : Icons.lock_rounded,
+                          onTap: busy ? () {} : () => _store.buy(_selected),
+                        );
+                      },
+                    ),
                   const SizedBox(height: 8),
                   const Text('Secure one-time payment with Google Play.',
                       textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 11)),
@@ -232,6 +247,79 @@ class _PackTile extends StatelessWidget {
           Text(price, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
         ]),
       ),
+    );
+  }
+}
+
+/// Shows the current purchase state with Retry when it makes sense.
+class _StatusBanner extends StatelessWidget {
+  const _StatusBanner({required this.status, required this.onRetry, required this.onDismiss});
+  final PurchaseStatusInfo status;
+  final VoidCallback onRetry;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final pack = Products.packs[status.productId];
+    final name = pack == null ? 'Your pack' : '${pack.name} · ${pack.credits} credits';
+    late IconData icon;
+    late Color color;
+    late String title;
+    String? body = status.message;
+    var retry = false;
+    switch (status.phase) {
+      case PurchasePhase.idle:
+      case PurchasePhase.buying:
+        return const SizedBox.shrink();
+      case PurchasePhase.verifying:
+        icon = Icons.sync_rounded;
+        color = AppColors.amberLight;
+        title = 'Payment received - confirming credits';
+        body = name;
+      case PurchasePhase.pending:
+        icon = Icons.schedule_rounded;
+        color = AppColors.amberLight;
+        title = 'Payment pending';
+        retry = true;
+      case PurchasePhase.confirmed:
+        icon = Icons.verified_rounded;
+        color = const Color(0xFF4ADE80);
+        title = 'Credits confirmed';
+        body = '$name added · balance ${status.balance ?? ''} credits';
+      case PurchasePhase.failed:
+        icon = Icons.error_outline_rounded;
+        color = const Color(0xFFF87171);
+        title = status.canRetry ? 'Credits not confirmed yet' : 'Purchase failed';
+        retry = true;
+      case PurchasePhase.canceled:
+        icon = Icons.info_outline_rounded;
+        color = AppColors.muted;
+        title = 'Purchase canceled';
+        retry = true;
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withValues(alpha: 0.5)),
+      ),
+      child: Row(children: [
+        status.phase == PurchasePhase.verifying
+            ? SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.5, color: color))
+            : Icon(icon, color: color),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+            if (body != null) Text(body, style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+          ]),
+        ),
+        if (retry) TextButton(onPressed: onRetry, child: Text(status.phase == PurchasePhase.pending ? 'Check' : 'Retry')),
+        if (status.phase != PurchasePhase.verifying)
+          IconButton(icon: const Icon(Icons.close_rounded, size: 18), onPressed: onDismiss, tooltip: 'Dismiss'),
+      ]),
     );
   }
 }
