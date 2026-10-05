@@ -47,6 +47,16 @@ if "ScheduledNotificationReceiver" not in manifest:
         '\n        </receiver>'
     )
     manifest = manifest.replace("</application>", receivers + "\n    </application>", 1)
+if 'WRITE_EXTERNAL_STORAGE' not in manifest:
+    manifest = re.sub(r"(<manifest[^>]*>)", r'\1\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28"/>', manifest, count=1)
+# Lets url_launcher open the email app (Contact support) on Android 11+.
+if 'android.intent.action.SENDTO' not in manifest:
+    q = ('\n        <intent>\n            <action android:name="android.intent.action.SENDTO"/>\n            <data android:scheme="mailto"/>\n        </intent>'
+         '\n        <intent>\n            <action android:name="android.intent.action.VIEW"/>\n            <data android:scheme="https"/>\n        </intent>')
+    if '<queries>' in manifest:
+        manifest = manifest.replace('<queries>', '<queries>' + q, 1)
+    else:
+        manifest = manifest.replace('</manifest>', '    <queries>' + q + '\n    </queries>\n</manifest>', 1)
 manifest_path.write_text(manifest)
 print("Manifest patched")
 
