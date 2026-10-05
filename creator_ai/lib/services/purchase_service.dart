@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
 import 'api.dart';
@@ -19,14 +20,33 @@ class Products {
   };
 }
 
+/// Where a credit-pack purchase is in its life.
+enum PurchasePhase { idle, buying, pending, verifying, confirmed, failed, canceled }
+
+class PurchaseStatusInfo {
+  const PurchaseStatusInfo(this.phase, {this.productId, this.message, this.balance, this.canRetry = false});
+  final PurchasePhase phase;
+  final String? productId;
+  final String? message;
+  final int? balance;
+
+  /// True when retrying will re-check a payment Google already took (no second charge).
+  final bool canRetry;
+
+  static const idle = PurchaseStatusInfo(PurchasePhase.idle);
+}
+
 /// Google Play Billing. Credits are added by the server only after Google confirms the payment.
+/// Unconfirmed payments stay unconsumed in Google Play, so they are found again and retried.
 class PurchaseService {
   PurchaseService({required this.onCredited, required this.onError});
 
   final void Function(String productId, int balance) onCredited;
   final void Function(String message) onError;
+  final ValueNotifier<PurchaseStatusInfo> status = ValueNotifier(PurchaseStatusInfo.idle);
   StreamSubscription<List<PurchaseDetails>>? _sub;
   final Map<String, ProductDetails> products = {};
+  PurchaseDetails? _unconfirmed;
   bool available = false;
 
   InAppPurchase get _iap => InAppPurchase.instance;
@@ -35,46 +55,96 @@ class PurchaseService {
     try {
       available = await _iap.isAvailable();
       if (!available) return;
-      _sub = _iap.purchaseStream.listen(_handle, onError: (_) => onError('Purchase failed. Please try again.'));
+      _sub = _iap.purchaseStream.listen(_handle, onError: (_) {
+        _set(const PurchaseStatusInfo(PurchasePhase.failed, message: 'Google Play could not finish the payment. Please try again.'));
+      });
       final res = await _iap.queryProductDetails(Products.packs.keys.toSet());
       for (final p in res.productDetails) {
         products[p.id] = p;
       }
+      // Re-delivers any paid pack whose credits were never confirmed.
+      await _iap.restorePurchases();
     } catch (_) {
       available = false;
     }
   }
 
+  void _set(PurchaseStatusInfo s) {
+    status.value = s;
+    if (s.phase == PurchasePhase.failed && s.message != null) onError(s.message!);
+  }
+
   Future<void> buy(String id) async {
+    final phase = status.value.phase;
+    if (phase == PurchasePhase.buying || phase == PurchasePhase.verifying) return;
     final product = products[id];
     if (!available || product == null) {
-      onError('This pack is not available yet. Please try again later.');
+      _set(PurchaseStatusInfo(PurchasePhase.failed, productId: id, message: 'This pack is not available yet. Please try again later.'));
       return;
     }
+    _set(PurchaseStatusInfo(PurchasePhase.buying, productId: id));
     try {
       await _iap.buyConsumable(purchaseParam: PurchaseParam(productDetails: product));
     } catch (_) {
-      onError('Could not start the purchase.');
+      _set(PurchaseStatusInfo(PurchasePhase.failed, productId: id, message: 'Could not open Google Play. Please try again.'));
+    }
+  }
+
+  /// Retries the last purchase: re-checks a paid one, or reopens Google Play otherwise.
+  Future<void> retry() async {
+    final s = status.value;
+    if (_unconfirmed != null) return _verify(_unconfirmed!);
+    if (s.phase == PurchasePhase.pending) {
+      await _iap.restorePurchases();
+      return;
+    }
+    if (s.productId != null) await buy(s.productId!);
+  }
+
+  void dismiss() => status.value = PurchaseStatusInfo.idle;
+
+  Future<void> _verify(PurchaseDetails p) async {
+    _set(PurchaseStatusInfo(PurchasePhase.verifying, productId: p.productID));
+    try {
+      final r = await Api.purchase(p.productID, p.verificationData.serverVerificationData);
+      final balance = (r['credits'] as num).toInt();
+      // Only finish (consume) after the server added the credits.
+      if (p.pendingCompletePurchase) await _iap.completePurchase(p);
+      _unconfirmed = null;
+      _set(PurchaseStatusInfo(PurchasePhase.confirmed, productId: p.productID, balance: balance));
+      onCredited(p.productID, balance);
+    } on ApiError catch (e) {
+      _unconfirmed = p;
+      _set(PurchaseStatusInfo(PurchasePhase.failed,
+          productId: p.productID,
+          canRetry: true,
+          message: '${e.message} Your payment is safe - tap Retry to confirm your credits.'));
     }
   }
 
   Future<void> _handle(List<PurchaseDetails> list) async {
     for (final p in list) {
-      if (p.status == PurchaseStatus.purchased || p.status == PurchaseStatus.restored) {
-        try {
-          final r = await Api.purchase(p.productID, p.verificationData.serverVerificationData);
-          onCredited(p.productID, (r['credits'] as num).toInt());
-          // Only finish (consume) after the server added the credits.
+      switch (p.status) {
+        case PurchaseStatus.purchased:
+        case PurchaseStatus.restored:
+          await _verify(p);
+        case PurchaseStatus.pending:
+          _set(PurchaseStatusInfo(PurchasePhase.pending,
+              productId: p.productID,
+              message: 'Waiting for Google Play to approve your payment. Credits are added as soon as it clears.'));
+        case PurchaseStatus.error:
+          _set(PurchaseStatusInfo(PurchasePhase.failed,
+              productId: p.productID, message: p.error?.message ?? 'The payment did not go through. You were not charged.'));
           if (p.pendingCompletePurchase) await _iap.completePurchase(p);
-        } on ApiError catch (e) {
-          onError(e.message);
-        }
-      } else if (p.status == PurchaseStatus.error) {
-        onError(p.error?.message ?? 'Purchase failed.');
-        if (p.pendingCompletePurchase) await _iap.completePurchase(p);
+        case PurchaseStatus.canceled:
+          _set(PurchaseStatusInfo(PurchasePhase.canceled, productId: p.productID, message: 'Purchase canceled. You were not charged.'));
+          if (p.pendingCompletePurchase) await _iap.completePurchase(p);
       }
     }
   }
 
-  void dispose() => _sub?.cancel();
+  void dispose() {
+    _sub?.cancel();
+    status.dispose();
+  }
 }
