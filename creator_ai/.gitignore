@@ -11,3 +11,6 @@ build/
 android/key.properties
 *.jks
 *.keystore
+
+!signing/upload-keystore.jks
+!creator_ai/signing/upload-keystore.jks
