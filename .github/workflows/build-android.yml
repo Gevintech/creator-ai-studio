@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 45
     defaults:
       run:
@@ -73,14 +75,12 @@ jobs:
       - name: Build App Bundle (for Play Store)
         run: flutter build appbundle --release --build-number=${{ github.run_number }}
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: creator-ai-apk
-          path: creator_ai/build/app/outputs/flutter-apk/app-release.apk
-
-      - name: Upload App Bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: creator-ai-aab
-          path: creator_ai/build/app/outputs/bundle/release/app-release.aab
+          tag_name: build-${{ github.run_number }}
+          name: Creator Ai build ${{ github.run_number }}
+          body: Signed release build. Upload app-release.aab to Play Console; app-release.apk is for direct install testing.
+          files: |
+            creator_ai/build/app/outputs/flutter-apk/app-release.apk
+            creator_ai/build/app/outputs/bundle/release/app-release.aab
