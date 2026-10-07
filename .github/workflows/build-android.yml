@@ -57,8 +57,15 @@ jobs:
 
       - name: Set up release signing
         run: |
-          cp signing/upload-keystore.jks android/app/upload-keystore.jks
-          printf 'storePassword=Popular_7\nkeyPassword=Popular_7\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n' > android/key.properties
+          PASS='(Popular_7)'
+          if keytool -list -keystore signing/upload-keystore.jks -storepass "$PASS" -alias upload >/dev/null 2>&1; then
+            cp signing/upload-keystore.jks android/app/upload-keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n' "$PASS" "$PASS" > android/key.properties
+            echo "Release signing enabled"
+          else
+            rm -f android/key.properties
+            echo "::warning::Keystore could not be opened; building with debug signing"
+          fi
 
       - name: Build APK
         run: flutter build apk --release --build-number=${{ github.run_number }}
