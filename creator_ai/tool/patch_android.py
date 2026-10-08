@@ -12,7 +12,7 @@ import re
 import sys
 
 APP_LABEL = "Creator Ai"
-APPLICATION_ID = "com.creatorai.app"
+APPLICATION_ID = "com.creatorai.pro"
 
 root = pathlib.Path(__file__).resolve().parent.parent
 android = root / "android"
