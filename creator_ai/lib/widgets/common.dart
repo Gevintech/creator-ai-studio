@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
 
-/// Warm black backdrop with a soft amber glow, used behind every screen.
+/// Pure black page backdrop shared by the app screens.
 class AppBackdrop extends StatelessWidget {
   const AppBackdrop({super.key, required this.child});
 
@@ -14,28 +14,8 @@ class AppBackdrop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(gradient: AppColors.backdropGradient),
-      child: Stack(
-        children: [
-          Positioned(
-            right: -120,
-            bottom: -80,
-            child: IgnorePointer(
-              child: Container(
-                width: 360,
-                height: 360,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: RadialGradient(
-                    colors: [AppColors.amber.withValues(alpha: 0.18), Colors.transparent],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned.fill(child: child),
-        ],
-      ),
+      decoration: const BoxDecoration(color: AppColors.background),
+      child: Stack(children: [Positioned.fill(child: child)]),
     );
   }
 }

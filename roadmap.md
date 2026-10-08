@@ -1,4 +1,5 @@
 # Roadmap
+- [x] Polish sign-up with password confirmation and use pure black backgrounds throughout the Flutter app (Flutter tests added; local SDK unavailable)
 - [x] Flutter app UI: onboarding, home, video studio, image studio, chat, library, profile, detail, search, notifications
 - [x] GitHub workflow building release APK + AAB with optional Play Store signing
 - [x] Reorganize the five-tab UI as Home, Images, Videos, Chat, Profile

@@ -3,9 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 
 /// Black + amber palette taken from the Creator Ai reference design.
 class AppColors {
-  static const background = Color(0xFF0A0806);
-  static const surface = Color(0xFF16110D);
-  static const surfaceHigh = Color(0xFF241A12);
+  static const background = Color(0xFF000000);
+  static const surface = Color(0xFF111111);
+  static const surfaceHigh = Color(0xFF1C1C1C);
   static const amber = Color(0xFFE08A2E);
   static const amberLight = Color(0xFFF5B25C);
   static const burnt = Color(0xFF8E3F0E);
@@ -13,6 +13,8 @@ class AppColors {
   static const muted = Color(0xFFA3968A);
   static const stroke = Color(0x1FFFFFFF);
   static const glass = Color(0x14FFFFFF);
+  static const error = Color(0xFFFF8A70);
+  static const errorSurface = Color(0x33E0482E);
 
   static const amberGradient = LinearGradient(
     begin: Alignment.topLeft,
@@ -29,7 +31,7 @@ class AppColors {
   static const backdropGradient = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
-    colors: [Color(0xFF0A0806), Color(0xFF17100A), Color(0xFF2B1B0E)],
+    colors: [background, background],
   );
 }
 
