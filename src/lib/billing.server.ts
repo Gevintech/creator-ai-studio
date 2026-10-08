@@ -2,7 +2,7 @@
 import { createRemoteJWKSet, jwtVerify, importPKCS8, SignJWT } from "jose";
 
 const FIREBASE_PROJECT = "creator-ai-76991";
-const PACKAGE_NAME = "com.creatorai.app";
+const PACKAGE_NAME = "com.creatorai.pro";
 const firebaseJwks = createRemoteJWKSet(
   new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"),
 );
