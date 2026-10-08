@@ -19,7 +19,7 @@ Generation currently uses realistic demo results; a live AI service can be plugg
 The workflow at `.github/workflows/build-android.yml` runs on every push to `main`
 (or manually from the Actions tab). It:
 1. generates the Android project files with `flutter create`
-2. applies the app name, id (`com.creatorai.app`), icon and signing setup
+2. applies the app name, id (`com.creatorai.pro`), icon and signing setup
 3. runs analysis and tests
 4. builds `app-release.apk` and `app-release.aab` and attaches them as downloads
 

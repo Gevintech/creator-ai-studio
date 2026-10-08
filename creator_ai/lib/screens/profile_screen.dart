@@ -301,7 +301,7 @@ class ProfileScreen extends StatelessWidget {
                     onTap: () => SharePlus.instance.share(ShareParams(
                       subject: 'Try Creator Ai',
                       text: 'I make cinematic AI images and videos with Creator Ai. Get it free: '
-                          'https://play.google.com/store/apps/details?id=com.creatorai.app',
+                          'https://play.google.com/store/apps/details?id=com.creatorai.pro',
                     )),
                   ),
                   _LinkRow(
