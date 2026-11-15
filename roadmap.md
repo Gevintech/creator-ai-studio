@@ -1,5 +1,6 @@
 # Roadmap
-- [ ] Production release: remove email verification in app and API, bump version, enforce signed release checks, and deploy API
+- [x] Production release preparation: removed verification, bumped to 1.0.1, enforced signed release checks; API deployment requested
+- [ ] Generate and validate production APK/AAB (GitHub Actions required; local Flutter SDK unavailable)
 - [x] Polish sign-up with password confirmation and use pure black backgrounds throughout the Flutter app (Flutter tests added; local SDK unavailable)
 - [x] Flutter app UI: onboarding, home, video studio, image studio, chat, library, profile, detail, search, notifications
 - [x] GitHub workflow building release APK + AAB with optional Play Store signing
@@ -7,10 +8,10 @@
 - [x] Rebuild image and video creation as fixed-height chat-style workspaces with visible results
 - [x] Remove favorites UI and show recent creations first on Home
 - [x] Add a default boy avatar and complete the Profile settings UI
-- [x] Firebase email sign-in, verify email, reset password, account settings
+- [x] Firebase email sign-in, reset password, account settings (production does not require email verification)
 - [x] Payment screens (Google Play Pro plans + credit packs), creation-ready and daily notifications, invite friends
 - [x] Server credit billing: fal.ai image (openai/gpt-image-2) + video (Wan 3.0), trial, refunds, history
 - [ ] Create credit pack products in Google Play Console + add GOOGLE_PLAY_SERVICE_ACCOUNT (needs user)
 - [x] Chat via fal.ai any-llm (1 credit) + daily Go Premium popup
-- [ ] Publish the project so the app's server address goes live (needs user)
+- [x] Requested API publication at the mobile app's production server address
 - [x] Connect live AI image/video generation (fal.ai)
