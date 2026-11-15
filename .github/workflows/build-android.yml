@@ -50,11 +50,9 @@ jobs:
         run: dart run flutter_launcher_icons
 
       - name: Analyze
-        continue-on-error: true
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
       - name: Test
-        continue-on-error: true
         run: flutter test
 
       - name: Set up release signing
@@ -65,21 +63,24 @@ jobs:
             printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n' "$PASS" "$PASS" > android/key.properties
             echo "Release signing enabled"
           else
-            rm -f android/key.properties
-            echo "::warning::Keystore could not be opened; building with debug signing"
+            echo "::error::Release signing failed; refusing to publish a debug-signed production build"
+            exit 1
           fi
 
+      - name: Set production version code
+        run: echo "PRODUCTION_BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 1000))" >> "$GITHUB_ENV"
+
       - name: Build APK
-        run: flutter build apk --release --build-number=${{ github.run_number }}
+        run: flutter build apk --release --build-number=$PRODUCTION_BUILD_NUMBER
 
       - name: Build App Bundle (for Play Store)
-        run: flutter build appbundle --release --build-number=${{ github.run_number }}
+        run: flutter build appbundle --release --build-number=$PRODUCTION_BUILD_NUMBER
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Creator Ai build ${{ github.run_number }}
+          name: Creator Ai 1.0.1 (${{ env.PRODUCTION_BUILD_NUMBER }})
           body: Signed release build. Upload app-release.aab to Play Console; app-release.apk is for direct install testing.
           files: |
             creator_ai/build/app/outputs/flutter-apk/app-release.apk

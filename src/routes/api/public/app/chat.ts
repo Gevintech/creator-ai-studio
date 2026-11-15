@@ -22,7 +22,6 @@ export const Route = createFileRoute("/api/public/app/chat")({
       POST: async ({ request }) => {
         const user = await requireUser(request);
         if (user instanceof Response) return user;
-        if (!user.emailVerified) return json({ error: "Verify your email first." }, 403);
         const parsed = Body.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return json({ error: "Invalid request." }, 400);
         await ensureAccount(user, request.headers.get("x-device-id"));
@@ -35,7 +34,8 @@ export const Route = createFileRoute("/api/public/app/chat")({
         if (spendErr) return json({ error: "Not enough credits.", code: "insufficient_credits" }, 402);
 
         const history = parsed.data.messages.slice(-12);
-        const last = history[history.length - 1]!;
+        const last = history[history.length - 1];
+        if (!last) return json({ error: "Invalid request." }, 400);
         const prior = history
           .slice(0, -1)
           .map((m) => `${m.fromUser ? "User" : "Assistant"}: ${m.text}`)

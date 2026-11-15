@@ -8,7 +8,7 @@ import 'auth_service.dart';
 /// Talks to the Creator Ai server, which holds the fal.ai key and the credit balance.
 /// The AI key never ships inside the app.
 class Api {
-  static const _base = 'https://project--b49a4d42-6ca0-45f4-85b3-3d31d1f10fb3.lovable.app/api/public/app';
+  static const _base = 'https://genai-creative-suite.lovable.app/api/public/app';
   static String? _deviceId;
 
   static Future<Map<String, String>> _headers() async {

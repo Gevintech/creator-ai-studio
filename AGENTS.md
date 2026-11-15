@@ -14,6 +14,9 @@
 - Android platform files are generated in CI (`flutter create` + `creator_ai/tool/patch_android.py`), not committed. Why: keeps Gradle/AGP versions matched to the CI Flutter version.
 - State lives in a single `AppState` ChangeNotifier exposed via `AppScope` and persisted with shared_preferences. Why: on-device storage only, no extra state packages.
 - Sign-in uses Firebase Auth (email/password) via `lib/services/auth_service.dart`, initialised from `lib/firebase_options.dart`; `AuthGate` is the app root. Why: real user accounts without a Gradle google-services plugin.
+- Signed-in Firebase users enter the app and use its API without email-verification gating; trial deduplication still uses email and device. Why: production sign-up must not require an email link.
+- Production CI requires passing analysis/tests and valid release signing, and offsets the workflow run number by 1000 for the Android version code. Why: prevent invalid production downloads and advance beyond testing builds.
+- The mobile API uses the published project address. Why: installed phones need a publicly deployed server rather than a preview address.
 - Sign-up field comparison uses the pure `AuthValidation` helper with focused tests. Why: reject mismatched passwords before contacting Firebase and test without a live account.
 - Phone notifications use `flutter_local_notifications` with a daily repeat, mirrored in an on-device inbox in `AppState`. Why: no push backend needed.
 - Credits, fal.ai generation and Google Play purchase verification live server-side in this repo's TanStack routes under `src/routes/api/public/app/*` (Firebase ID token auth, Lovable Cloud tables, FAL_KEY secret); the Flutter app calls them via `lib/services/api.dart`. The web UI itself stays unused. Why: AI keys and balances must never be in the APK.

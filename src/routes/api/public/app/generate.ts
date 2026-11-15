@@ -30,7 +30,6 @@ export const Route = createFileRoute("/api/public/app/generate")({
       POST: async ({ request }) => {
         const user = await requireUser(request);
         if (user instanceof Response) return user;
-        if (!user.emailVerified) return json({ error: "Verify your email first." }, 403);
         const parsed = Body.safeParse(await request.json().catch(() => null));
         if (!parsed.success) return json({ error: "Invalid request." }, 400);
         const b = parsed.data;

@@ -65,7 +65,7 @@ export async function ensureAccount(user: AppUser, deviceId: string | null) {
   await sb.from("accounts").upsert({ uid: user.uid, email: user.email }, { onConflict: "uid", ignoreDuplicates: true });
   const { data: acct } = await sb.from("accounts").select("credits, trial_granted").eq("uid", user.uid).single();
   let trialMessage: string | null = null;
-  if (acct && !acct.trial_granted && user.emailVerified && deviceId && deviceId.length >= 8) {
+  if (acct && !acct.trial_granted && deviceId && deviceId.length >= 8) {
     // Mark first so concurrent calls cannot double-grant.
     const { data: marked } = await sb
       .from("accounts")

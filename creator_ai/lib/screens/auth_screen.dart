@@ -176,12 +176,6 @@ class _AuthScreenState extends State<AuthScreen> {
                             onPressed: _busy ? null : () => setState(() => _hideConfirmation = !_hideConfirmation),
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        const Row(children: [
-                          Icon(Icons.mark_email_read_outlined, color: AppColors.amberLight, size: 18),
-                          SizedBox(width: 8),
-                          Expanded(child: Text('Verify your email to activate your account.', style: TextStyle(color: AppColors.muted, fontSize: 12))),
-                        ]),
                       ] else
                         Align(
                           alignment: Alignment.centerRight,

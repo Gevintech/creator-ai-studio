@@ -15,21 +15,12 @@ class AuthService {
     await _guard(() async {
       final cred = await _auth.createUserWithEmailAndPassword(email: email.trim(), password: password);
       await cred.user?.updateDisplayName(name.trim());
-      await cred.user?.sendEmailVerification();
       await cred.user?.reload();
     });
   }
 
   static Future<void> resetPassword(String email) async {
     await _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
-  }
-
-  static Future<void> resendVerification() async {
-    await _guard(() async => _auth.currentUser?.sendEmailVerification());
-  }
-
-  static Future<void> reload() async {
-    await _guard(() async => _auth.currentUser?.reload());
   }
 
   static Future<void> updateName(String name) async {
