@@ -1,17 +1,16 @@
-/// <reference types="bun" />
 import { describe, expect, mock, test } from "bun:test";
 
-const grants: unknown[] = [];
+const grants = [];
 let trialGranted = false;
 mock.module("@/integrations/supabase/client.server", () => ({
   supabaseAdmin: {
-    from: (table: string) => ({
+    from: (table) => ({
       upsert: async () => ({}),
       select: () => ({ eq: () => ({ single: async () => ({ data: { credits: 0, trial_granted: trialGranted } }) }) }),
       update: () => ({ eq: () => ({ eq: () => ({ select: async () => ({ data: [{ uid: "user-1" }] }) }) }) }),
       insert: async () => ({ error: table === "trial_claims" ? null : "unexpected table" }),
     }),
-    rpc: async (name: string, args: unknown) => { grants.push({ name, args }); return {}; },
+    rpc: async (name, args) => { grants.push({ name, args }); return {}; },
   },
 }));
 
