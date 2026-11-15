@@ -283,8 +283,13 @@ class PromptComposer extends StatelessWidget {
           Row(children: [
             CircleIconButton(icon: leadingIcon, size: 40, tooltip: leadingTooltip, onTap: onLeading),
             const SizedBox(width: 8),
-            Text(balance == null ? '$cost credits' : '$cost credits · ${balance! - cost >= 0 ? '${balance! - cost} left after' : 'need ${cost - balance!} more'}', style: const TextStyle(color: AppColors.muted, fontSize: 11)),
-            const Spacer(),
+            Expanded(
+              child: Text(
+                balance == null ? '$cost credits' : '$cost credits · ${balance! - cost >= 0 ? '${balance! - cost} left after' : 'need ${cost - balance!} more'}',
+                style: const TextStyle(color: AppColors.muted, fontSize: 11),
+              ),
+            ),
+            const SizedBox(width: 8),
             SizedBox(width: 142, child: AmberButton(label: loading ? 'Creating...' : buttonLabel, height: 44, icon: Icons.auto_awesome_rounded, onTap: loading ? null : onCreate)),
           ]),
         ],

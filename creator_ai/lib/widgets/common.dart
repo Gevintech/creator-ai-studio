@@ -13,8 +13,8 @@ class AppBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(color: AppColors.background),
+    return Material(
+      color: AppColors.background,
       child: Stack(children: [Positioned.fill(child: child)]),
     );
   }
@@ -48,7 +48,10 @@ class GlassPanel extends StatelessWidget {
         ),
         border: Border.all(color: AppColors.stroke),
       ),
-      child: child,
+      child: Material(
+        type: MaterialType.transparency,
+        child: child,
+      ),
     );
     if (!blur) return box;
     return ClipRRect(

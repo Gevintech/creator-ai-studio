@@ -19,4 +19,5 @@
 - The mobile API uses the published project address. Why: installed phones need a publicly deployed server rather than a preview address.
 - Sign-up field comparison uses the pure `AuthValidation` helper with focused tests. Why: reject mismatched passwords before contacting Firebase and test without a live account.
 - Phone notifications use `flutter_local_notifications` with a daily repeat, mirrored in an on-device inbox in `AppState`. Why: no push backend needed.
+- Shared Flutter backdrops and glass panels provide a Material surface beneath interactive children. Why: decorated ancestors otherwise hide ListTile ink and fail Flutter 3.50 widget checks.
 - Credits, fal.ai generation and Google Play purchase verification live server-side in this repo's TanStack routes under `src/routes/api/public/app/*` (Firebase ID token auth, Lovable Cloud tables, FAL_KEY secret); the Flutter app calls them via `lib/services/api.dart`. The web UI itself stays unused. Why: AI keys and balances must never be in the APK.
