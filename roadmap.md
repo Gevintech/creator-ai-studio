@@ -1,7 +1,7 @@
 # Roadmap
-- [ ] Reproduce and fix production Flutter test failures in shell, profile and notifications without bypassing checks
+- [x] Fixed production shell/profile/notifications failures; all 10 tests pass on Flutter 3.50.0 and production analysis passes
 - [x] Production release preparation: removed verification, bumped to 1.0.1, enforced signed release checks; API deployment requested
-- [ ] Generate and validate production APK/AAB (GitHub Actions required; local Flutter SDK unavailable)
+- [ ] Generate and validate production APK/AAB (requires GitHub Actions Android build)
 - [x] Polish sign-up with password confirmation and use pure black backgrounds throughout the Flutter app (Flutter tests added; local SDK unavailable)
 - [x] Flutter app UI: onboarding, home, video studio, image studio, chat, library, profile, detail, search, notifications
 - [x] GitHub workflow building release APK + AAB with optional Play Store signing
