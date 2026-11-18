@@ -1,4 +1,5 @@
 # Roadmap
+- [ ] Diagnose Android lint crash in production build (uploaded excerpt omits the exception; full Build APK log needed; full lint stack traces enabled)
 - [x] Fixed production shell/profile/notifications failures; all 10 tests pass on Flutter 3.50.0 and production analysis passes
 - [x] Production release preparation: removed verification, bumped to 1.0.1, enforced signed release checks; API deployment requested
 - [ ] Generate and validate production APK/AAB (requires GitHub Actions Android build)

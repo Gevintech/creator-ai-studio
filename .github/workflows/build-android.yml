@@ -15,6 +15,8 @@ jobs:
       run:
         working-directory: creator_ai
     env:
+      # Show the actual Android lint exception rather than only its stack tail.
+      LINT_PRINT_STACKTRACE: "true"
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
       ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
       ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
