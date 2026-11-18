@@ -149,3 +149,24 @@ elif groovy.exists():
     print("build.gradle patched")
 else:
     sys.exit("No app build.gradle found")
+
+# ---------- root build.gradle(.kts) ----------
+# Release builds run Android "lintVital" checks on every plugin. On current
+# Flutter/AGP this checker can crash inside third-party plugin sources
+# (e.g. firebase_core), failing the release even though the app compiles.
+# The app's own code is checked by `flutter analyze` and tests in CI.
+LINT_MARKER = "creator-ai: skip lintVital"
+LINT_BLOCK = (
+    f"\n// {LINT_MARKER}\n"
+    "allprojects {\n"
+    "    tasks.matching { it.name.startsWith(\"lintVital\") }.configureEach { enabled = false }\n"
+    "}\n"
+)
+for name in ("build.gradle.kts", "build.gradle"):
+    root_gradle = android / name
+    if root_gradle.exists():
+        text = root_gradle.read_text()
+        if LINT_MARKER not in text:
+            root_gradle.write_text(text + LINT_BLOCK)
+        print(f"{name} (root) patched: lintVital disabled")
+        break
