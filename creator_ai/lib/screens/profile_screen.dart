@@ -347,6 +347,7 @@ class ProfileScreen extends StatelessWidget {
                         context,
                         'Privacy policy',
                         'We store your account email, credit balance, purchases and creation history to run the app. '
+                            'We also send your device\'s Android ID to our server to prevent free-trial abuse and fraud; it is never shared or used for ads. '
                             'Prompts and chat messages are sent to our AI provider (fal.ai) only to produce your results. '
                             'Chats and settings stay on your device. We never sell your data. '
                             'Delete your account anytime in Profile. Questions: $supportEmail',
