@@ -10,6 +10,11 @@ const firebaseJwks = createRemoteJWKSet(
 export const TRIAL_CREDITS = 30;
 export const IMAGE_MODEL = "openai/gpt-image-2";
 export const VIDEO_MODEL = "alibaba/wan-3.0/text-to-video";
+// Photo inputs: edit/restyle a photo, and animate a photo into a video.
+export const IMAGE_EDIT_MODEL = "openai/gpt-image-2/edit";
+export const VIDEO_I2V_MODEL = "alibaba/wan-3.0/image-to-video";
+// Free daily credits, claimable once per UTC day.
+export const DAILY_CREDITS = 3;
 
 export const CREDIT_PACKS: Record<string, { credits: number; name: string }> = {
   credits_starter_100: { credits: 100, name: "Starter" },

@@ -5,6 +5,7 @@ import '../data/sample_data.dart';
 import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
+import '../services/photo.dart';
 import '../widgets/media_card.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
@@ -111,6 +112,9 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
             if (_category == 'All') ...[
+              if (state.dailyAvailable) SliverToBoxAdapter(child: _DailyCreditsCard(state: state)),
+              const SliverToBoxAdapter(child: _SectionTitle('AI effects · use your photo')),
+              SliverToBoxAdapter(child: _EffectsRow(state: state)),
               if (recent.isNotEmpty) ...[
                 SliverToBoxAdapter(
                   child: Padding(
@@ -260,12 +264,123 @@ class _QuickActions extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
       child: Row(
         children: [
-          tile(Icons.image_rounded, 'Image', 'Text to image', () => state.openImageStudio()),
+          tile(Icons.image_rounded, 'Image', 'Create & edit', () => state.openImageStudio()),
           const SizedBox(width: 10),
-          tile(Icons.videocam_rounded, 'Video', 'Text to video', () => state.openVideoStudio()),
+          tile(Icons.videocam_rounded, 'Video', 'Text or photo', () => state.openVideoStudio()),
           const SizedBox(width: 10),
           tile(Icons.forum_rounded, 'Chat', 'Get ideas', () => state.setTab(3)),
         ],
+      ),
+    );
+  }
+}
+
+class _DailyCreditsCard extends StatefulWidget {
+  const _DailyCreditsCard({required this.state});
+  final AppState state;
+
+  @override
+  State<_DailyCreditsCard> createState() => _DailyCreditsCardState();
+}
+
+class _DailyCreditsCardState extends State<_DailyCreditsCard> {
+  bool _busy = false;
+
+  Future<void> _claim() async {
+    setState(() => _busy = true);
+    final msg = await widget.state.claimDailyCredits();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    showToast(context, msg);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+      child: GlassPanel(
+        padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+        child: Row(children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: AppColors.amberGradient),
+            child: const Icon(Icons.card_giftcard_rounded, color: Colors.white, size: 21),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Free daily credits', style: TextStyle(fontWeight: FontWeight.w800)),
+              SizedBox(height: 2),
+              Text('Claim your free credits every day', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+            ]),
+          ),
+          SizedBox(width: 92, child: AmberButton(label: _busy ? '...' : 'Claim', height: 40, onTap: _busy ? null : _claim)),
+        ]),
+      ),
+    );
+  }
+}
+
+class _EffectsRow extends StatelessWidget {
+  const _EffectsRow({required this.state});
+  final AppState state;
+
+  Future<void> _use(BuildContext context, AiEffect effect) async {
+    PickedPhoto? photo;
+    try {
+      photo = await PhotoService.pick();
+    } on PhotoError catch (e) {
+      if (context.mounted) showToast(context, e.message);
+      return;
+    } catch (_) {
+      if (context.mounted) showToast(context, 'Could not open your photos.');
+      return;
+    }
+    if (photo == null) return;
+    if (effect.type == MediaType.video) {
+      state.openVideoStudio(prompt: effect.prompt, photo: photo);
+    } else {
+      state.openImageStudio(prompt: effect.prompt, photo: photo);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 118,
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+        scrollDirection: Axis.horizontal,
+        itemCount: aiEffects.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (_, i) {
+          final e = aiEffects[i];
+          return Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+            clipBehavior: Clip.antiAlias,
+            child: Ink(
+              width: 96,
+              decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: e.colors)),
+              child: InkWell(
+                onTap: () => _use(context, e),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Icon(e.icon, color: Colors.white, size: 26),
+                      const Spacer(),
+                      if (e.type == MediaType.video) const Icon(Icons.videocam_rounded, color: Colors.white70, size: 15),
+                    ]),
+                    const Spacer(),
+                    Text(e.name, maxLines: 2, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Colors.white, height: 1.15)),
+                  ]),
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }

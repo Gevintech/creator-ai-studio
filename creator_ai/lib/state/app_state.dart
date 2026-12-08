@@ -12,6 +12,7 @@ import '../data/models.dart';
 import '../data/sample_data.dart';
 import '../services/api.dart';
 import '../services/notification_service.dart';
+import '../services/photo.dart';
 
 /// Single source of truth for the app. Everything is stored on the device.
 class AppState extends ChangeNotifier {
@@ -25,6 +26,7 @@ class AppState extends ChangeNotifier {
   static const _kNotify = 'setting_notify';
   static const _kInbox = 'inbox';
   static const _kPro = 'pro_plan';
+  static const _kDaily = 'daily_claimed_on';
 
   SharedPreferences? _prefs;
 
@@ -49,6 +51,13 @@ class AppState extends ChangeNotifier {
   int tabIndex = 0;
   String? pendingVideoPrompt;
   String? pendingImagePrompt;
+  PickedPhoto? pendingVideoPhoto;
+  PickedPhoto? pendingImagePhoto;
+
+  /// Local date (yyyy-mm-dd) the daily free credits were last claimed.
+  String? dailyClaimedOn;
+  bool get dailyAvailable => dailyClaimedOn != _today();
+  static String _today() => DateTime.now().toIso8601String().substring(0, 10);
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
@@ -60,6 +69,7 @@ class AppState extends ChangeNotifier {
     saveToGallery = p.getBool(_kGallery) ?? false;
     notifications = p.getBool(_kNotify) ?? true;
     isPro = p.getBool(_kPro) ?? false;
+    dailyClaimedOn = p.getString(_kDaily);
     try {
       final raw = p.getString(_kInbox);
       if (raw != null) {
@@ -90,14 +100,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void openVideoStudio({String? prompt}) {
+  void openVideoStudio({String? prompt, PickedPhoto? photo}) {
     pendingVideoPrompt = prompt;
+    pendingVideoPhoto = photo;
     tabIndex = 2;
     notifyListeners();
   }
 
-  void openImageStudio({String? prompt}) {
+  void openImageStudio({String? prompt, PickedPhoto? photo}) {
     pendingImagePrompt = prompt;
+    pendingImagePhoto = photo;
     tabIndex = 1;
     notifyListeners();
   }
@@ -105,6 +117,18 @@ class AppState extends ChangeNotifier {
   String? takeVideoPrompt() {
     final p = pendingVideoPrompt;
     pendingVideoPrompt = null;
+    return p;
+  }
+
+  PickedPhoto? takeVideoPhoto() {
+    final p = pendingVideoPhoto;
+    pendingVideoPhoto = null;
+    return p;
+  }
+
+  PickedPhoto? takeImagePhoto() {
+    final p = pendingImagePhoto;
+    pendingImagePhoto = null;
     return p;
   }
 
@@ -238,11 +262,12 @@ class AppState extends ChangeNotifier {
     required Map<String, dynamic> options,
     required String style,
     required String aspect,
+    PickedPhoto? photo,
   }) async {
     final kind = type == MediaType.video ? 'video' : 'image';
     String id;
     try {
-      final r = await Api.generate({'kind': kind, 'prompt': prompt, ...options});
+      final r = await Api.generate({'kind': kind, 'prompt': prompt, ...options, if (photo != null) 'image': photo.dataUri});
       id = r['id'] as String;
       setBalance((r['credits'] as num).toInt());
     } on ApiError catch (e) {
@@ -288,6 +313,27 @@ class AppState extends ChangeNotifier {
     await notify('Your $kind is ready', '"$short" · $credits credits left', kind);
     refreshAccount();
     return null;
+  }
+
+  /// Rewrites a short idea into a detailed prompt. Free. Returns the new prompt,
+  /// or throws [ApiError] with a message to show.
+  Future<String> enhancePrompt(String text, {required MediaType type, bool photo = false}) async {
+    final r = await Api.enhance(text, kind: type == MediaType.video ? 'video' : 'image', photo: photo);
+    return (r['prompt'] as String).trim();
+  }
+
+  /// Claims today's free credits. Returns a message to show.
+  Future<String> claimDailyCredits() async {
+    try {
+      final r = await Api.claimDaily();
+      if (r['credits'] is num) setBalance((r['credits'] as num).toInt());
+      dailyClaimedOn = _today();
+      await _prefs?.setString(_kDaily, dailyClaimedOn!);
+      notifyListeners();
+      return r['message']?.toString() ?? 'Free credits added.';
+    } on ApiError catch (e) {
+      return e.message;
+    }
   }
 
   /// Downloads a finished creation into the phone's gallery (Creator Ai album).

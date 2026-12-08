@@ -54,6 +54,14 @@ class Api {
   static Future<Map<String, dynamic>> generation(String id) =>
       _send((h) => http.get(Uri.parse('$_base/generation?id=$id'), headers: h));
 
+  static Future<Map<String, dynamic>> enhance(String prompt, {required String kind, required bool photo}) => _send((h) => http.post(
+        Uri.parse('$_base/enhance'),
+        headers: h,
+        body: jsonEncode({'prompt': prompt, 'kind': kind, 'photo': photo}),
+      ));
+
+  static Future<Map<String, dynamic>> claimDaily() => _send((h) => http.post(Uri.parse('$_base/daily'), headers: h));
+
   static Future<Map<String, dynamic>> chat(List<Map<String, dynamic>> messages) =>
       _send((h) => http.post(Uri.parse('$_base/chat'), headers: h, body: jsonEncode({'messages': messages})));
 

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
@@ -11,6 +12,7 @@ import '../widgets/media_card.dart';
 import 'credits_screen.dart';
 import 'paywall_screen.dart';
 import 'shell_screen.dart';
+import 'studio_tools.dart';
 
 const _imageCosts = {'Low': 5, 'Medium': 10, 'High': 20};
 
@@ -23,7 +25,7 @@ class GenerateImageScreen extends StatefulWidget {
   State<GenerateImageScreen> createState() => _GenerateImageScreenState();
 }
 
-class _GenerateImageScreenState extends State<GenerateImageScreen> {
+class _GenerateImageScreenState extends State<GenerateImageScreen> with StudioTools {
   final _prompt = TextEditingController();
   String _style = 'Cinematic';
   String _aspect = '1:1';
@@ -31,11 +33,18 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
   bool _generating = false;
 
   @override
+  TextEditingController get promptController => _prompt;
+  @override
+  MediaType get studioType => MediaType.image;
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final state = AppScope.of(context);
+    final pendingPhoto = state.pendingImagePhoto == null ? null : state.takeImagePhoto();
     final pending = state.pendingImagePrompt == null ? null : state.takeImagePrompt();
     if (pending != null) _prompt.text = pending;
+    if (pendingPhoto != null) photo = pendingPhoto;
   }
 
   @override
@@ -58,7 +67,7 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
     final state = AppScope.read(context);
     final text = _prompt.text.trim();
     if (text.length < 3) {
-      showToast(context, 'Describe the image you want');
+      showToast(context, photo == null ? 'Describe the image you want' : 'Describe how to change your photo');
       return;
     }
     final cost = _imageCosts[_quality]!;
@@ -67,12 +76,15 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
       return;
     }
     setState(() => _generating = true);
+    // A photo edit follows the user's words only; styles are for new images.
+    final useStyle = photo == null && _style != 'None';
     final err = await state.generate(
       type: MediaType.image,
-      prompt: _style == 'None' ? text : '$text, $_style style',
+      prompt: useStyle ? '$text, $_style style' : text,
       options: {'quality': _quality.toLowerCase(), 'aspect': _aspect},
-      style: '$_style · $_quality',
+      style: photo == null ? '$_style · $_quality' : 'Photo edit · $_quality',
       aspect: _aspect,
+      photo: photo,
     );
     if (!mounted) return;
     setState(() => _generating = false);
@@ -117,8 +129,10 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
               if (!keyboardOpen) ...[
                 Row(
                   children: [
-                    Expanded(child: CompactChoice(value: _style, options: imageStyles.take(4).toList(), onChanged: (v) => setState(() => _style = v))),
-                    const SizedBox(width: 8),
+                    if (photo == null) ...[
+                      Expanded(child: CompactChoice(value: _style, options: imageStyles.take(4).toList(), onChanged: (v) => setState(() => _style = v))),
+                      const SizedBox(width: 8),
+                    ],
                     Expanded(child: CompactChoice(value: _quality, options: _imageCosts.keys.toList(), onChanged: (v) => setState(() => _quality = v))),
                     const SizedBox(width: 8),
                     Expanded(child: CompactChoice(value: _aspect, options: const ['1:1', '4:5', '9:16'], onChanged: (v) => setState(() => _aspect = v))),
@@ -128,14 +142,19 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> {
               ],
               PromptComposer(
                 controller: _prompt,
-                hint: 'Describe the image you want to create...',
+                hint: photo == null ? 'Describe the image you want to create...' : 'How should your photo change? e.g. turn me into an anime hero',
                 loading: _generating,
-                buttonLabel: 'Create image',
+                buttonLabel: photo == null ? 'Create image' : 'Edit photo',
                 cost: _imageCosts[_quality]!,
                 balance: state.credits,
-                leadingIcon: Icons.casino_outlined,
-                leadingTooltip: 'Surprise me',
-                onLeading: _surprise,
+                photo: photo?.bytes,
+                photoLabel: 'Editing your photo',
+                onRemovePhoto: removePhoto,
+                actions: [
+                  ComposerAction(icon: Icons.add_photo_alternate_outlined, tooltip: 'Use my photo', onTap: _generating ? null : pickPhoto, active: photo != null),
+                  ComposerAction(icon: Icons.auto_fix_high_rounded, tooltip: 'AI enhance prompt', onTap: _generating ? null : enhancePrompt, busy: enhancing),
+                  if (photo == null) ComposerAction(icon: Icons.casino_outlined, tooltip: 'Surprise me', onTap: _surprise),
+                ],
                 onCreate: _generate,
               ),
             ],
@@ -259,18 +278,42 @@ class CompactChoice extends StatelessWidget {
   }
 }
 
+/// A small round button in the prompt composer.
+class ComposerAction {
+  const ComposerAction({required this.icon, required this.tooltip, required this.onTap, this.busy = false, this.active = false});
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+  final bool busy;
+  final bool active;
+}
+
 class PromptComposer extends StatelessWidget {
-  const PromptComposer({super.key, required this.controller, required this.hint, required this.loading, required this.buttonLabel, required this.cost, this.balance, required this.leadingIcon, required this.leadingTooltip, required this.onLeading, required this.onCreate});
+  const PromptComposer({
+    super.key,
+    required this.controller,
+    required this.hint,
+    required this.loading,
+    required this.buttonLabel,
+    required this.cost,
+    this.balance,
+    required this.actions,
+    required this.onCreate,
+    this.photo,
+    this.photoLabel = 'Your photo',
+    this.onRemovePhoto,
+  });
   final TextEditingController controller;
   final String hint;
   final bool loading;
   final String buttonLabel;
   final int cost;
   final int? balance;
-  final IconData leadingIcon;
-  final String leadingTooltip;
-  final VoidCallback onLeading;
+  final List<ComposerAction> actions;
   final VoidCallback onCreate;
+  final Uint8List? photo;
+  final String photoLabel;
+  final VoidCallback? onRemovePhoto;
 
   @override
   Widget build(BuildContext context) {
@@ -279,18 +322,33 @@ class PromptComposer extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
       child: Column(
         children: [
+          if (photo != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 4, right: 6),
+              child: Row(children: [
+                ClipRRect(borderRadius: BorderRadius.circular(10), child: Image.memory(photo!, width: 44, height: 44, fit: BoxFit.cover)),
+                const SizedBox(width: 10),
+                Expanded(child: Text(photoLabel, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+                CircleIconButton(icon: Icons.close_rounded, size: 32, tooltip: 'Remove photo', onTap: onRemovePhoto),
+              ]),
+            ),
           TextField(controller: controller, minLines: 2, maxLines: 3, style: const TextStyle(fontSize: 14, height: 1.35), decoration: InputDecoration(border: InputBorder.none, hintText: hint, hintStyle: const TextStyle(color: AppColors.muted))),
           Row(children: [
-            CircleIconButton(icon: leadingIcon, size: 40, tooltip: leadingTooltip, onTap: onLeading),
-            const SizedBox(width: 8),
+            for (final a in actions) ...[
+              a.busy
+                  ? const SizedBox(width: 38, height: 38, child: Padding(padding: EdgeInsets.all(10), child: CircularProgressIndicator(strokeWidth: 2.4, color: AppColors.amber)))
+                  : CircleIconButton(icon: a.icon, size: 38, tooltip: a.tooltip, showDot: a.active, onTap: a.onTap),
+              const SizedBox(width: 6),
+            ],
             Expanded(
               child: Text(
-                balance == null ? '$cost credits' : '$cost credits · ${balance! - cost >= 0 ? '${balance! - cost} left after' : 'need ${cost - balance!} more'}',
+                balance == null ? '$cost credits' : '$cost credits · ${balance! - cost >= 0 ? '${balance! - cost} left' : 'need ${cost - balance!} more'}',
+                maxLines: 2,
                 style: const TextStyle(color: AppColors.muted, fontSize: 11),
               ),
             ),
-            const SizedBox(width: 8),
-            SizedBox(width: 142, child: AmberButton(label: loading ? 'Creating...' : buttonLabel, height: 44, icon: Icons.auto_awesome_rounded, onTap: loading ? null : onCreate)),
+            const SizedBox(width: 6),
+            SizedBox(width: 132, child: AmberButton(label: loading ? 'Creating...' : buttonLabel, height: 44, icon: Icons.auto_awesome_rounded, onTap: loading ? null : onCreate)),
           ]),
         ],
       ),

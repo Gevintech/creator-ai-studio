@@ -123,3 +123,86 @@ const sampleNotifications = <AppNotification>[
     icon: Icons.bolt_rounded,
   ),
 ];
+
+const keepFace = 'Keep the same person, face, identity and pose.';
+
+/// One-tap photo effects shown on Home.
+const aiEffects = <AiEffect>[
+  AiEffect(
+    name: 'Bring to life',
+    icon: Icons.play_circle_fill_rounded,
+    type: MediaType.video,
+    colors: [Color(0xFFFF8A00), Color(0xFFE52E71)],
+    prompt: 'The person in the photo comes to life: natural blink, gentle smile and subtle head movement, soft breeze in the hair, slow cinematic push-in.',
+  ),
+  AiEffect(
+    name: 'Anime',
+    icon: Icons.auto_awesome_rounded,
+    type: MediaType.image,
+    colors: [Color(0xFF7F5AF0), Color(0xFF2CB1FF)],
+    prompt: 'Redraw this photo as a dreamy hand-painted anime film still, soft pastel sky, warm light. $keepFace',
+  ),
+  AiEffect(
+    name: '3D cartoon',
+    icon: Icons.emoji_emotions_rounded,
+    type: MediaType.image,
+    colors: [Color(0xFF00C9A7), Color(0xFF2E86DE)],
+    prompt: 'Turn this photo into a cute 3D animated movie character render, big expressive eyes, soft studio lighting. $keepFace',
+  ),
+  AiEffect(
+    name: 'Pro headshot',
+    icon: Icons.badge_rounded,
+    type: MediaType.image,
+    colors: [Color(0xFF434343), Color(0xFF8E8E8E)],
+    prompt: 'Make this a professional LinkedIn headshot: business attire, clean soft grey studio background, flattering soft light. $keepFace',
+  ),
+  AiEffect(
+    name: 'Restore photo',
+    icon: Icons.auto_fix_high_rounded,
+    type: MediaType.image,
+    colors: [Color(0xFFB07D48), Color(0xFF6B4423)],
+    prompt: 'Restore this old photo: remove scratches, dust and blur, fix faded colors, colorize naturally, sharp detail. Keep everything else the same.',
+  ),
+  AiEffect(
+    name: 'Dance',
+    icon: Icons.music_note_rounded,
+    type: MediaType.video,
+    colors: [Color(0xFFFF4ECD), Color(0xFF7F00FF)],
+    prompt: 'The person in the photo starts dancing happily to upbeat music, smooth natural moves, camera steady, same outfit and place.',
+  ),
+  AiEffect(
+    name: 'Watercolor',
+    icon: Icons.brush_rounded,
+    type: MediaType.image,
+    colors: [Color(0xFF56CCF2), Color(0xFF2F80ED)],
+    prompt: 'Repaint this photo as a delicate watercolor painting on textured paper, soft bleeding colors. $keepFace',
+  ),
+  AiEffect(
+    name: 'Cyberpunk',
+    icon: Icons.bolt_rounded,
+    type: MediaType.image,
+    colors: [Color(0xFFFF00A8), Color(0xFF00F0FF)],
+    prompt: 'Place the person in a rainy neon cyberpunk city at night, glowing pink and cyan lights, cinematic. $keepFace',
+  ),
+  AiEffect(
+    name: 'Beach trip',
+    icon: Icons.beach_access_rounded,
+    type: MediaType.image,
+    colors: [Color(0xFFF7B733), Color(0xFFFC4A1A)],
+    prompt: 'Change the background to a sunny tropical beach at golden hour with turquoise water. $keepFace',
+  ),
+  AiEffect(
+    name: 'Product shot',
+    icon: Icons.shopping_bag_rounded,
+    type: MediaType.image,
+    colors: [Color(0xFF232526), Color(0xFF414345)],
+    prompt: 'Turn this into a premium e-commerce product photo: clean studio backdrop, soft reflections, crisp lighting. Keep the product exactly the same.',
+  ),
+  AiEffect(
+    name: 'Cinematic zoom',
+    icon: Icons.movie_filter_rounded,
+    type: MediaType.video,
+    colors: [Color(0xFF0F2027), Color(0xFF2C5364)],
+    prompt: 'Slow dramatic cinematic camera dolly-in on the scene, subtle parallax, light particles drifting, film look.',
+  ),
+];

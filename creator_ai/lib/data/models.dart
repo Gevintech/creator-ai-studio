@@ -174,3 +174,15 @@ class InboxItem {
         read: j['read'] as bool? ?? false,
       );
 }
+
+/// A one-tap effect: the user picks a photo and lands in a studio with this prompt ready.
+class AiEffect {
+  const AiEffect({required this.name, required this.icon, required this.prompt, required this.type, required this.colors});
+  final String name;
+  final IconData icon;
+  final String prompt;
+
+  /// image = edit the photo, video = animate the photo.
+  final MediaType type;
+  final List<Color> colors;
+}
