@@ -1,8 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
-import { CREDIT_PACKS, db, ensureAccount, json, requireUser, verifyPlayPurchase } from "@/lib/billing.server";
+import {
+  CREDIT_PACKS,
+  db,
+  ensureAccount,
+  json,
+  requireUser,
+  verifyPlayPurchase,
+} from "@/lib/billing.server";
 
-const Body = z.object({ productId: z.string().max(100), purchaseToken: z.string().min(10).max(2000) });
+const Body = z.object({
+  productId: z.string().max(100),
+  purchaseToken: z.string().min(10).max(2000),
+});
 
 // POST: verify a Google Play purchase with Google, then add credits once per purchase token.
 export const Route = createFileRoute("/api/public/app/purchase")({
@@ -30,7 +40,11 @@ export const Route = createFileRoute("/api/public/app/purchase")({
         });
         if (error) {
           // Unique index on purchase token: this purchase was already credited.
-          const { data: acct } = await sb.from("accounts").select("credits").eq("uid", user.uid).single();
+          const { data: acct } = await sb
+            .from("accounts")
+            .select("credits")
+            .eq("uid", user.uid)
+            .single();
           return json({ credits: acct?.credits ?? 0, alreadyCredited: true });
         }
         return json({ credits: balance, added: pack.credits });

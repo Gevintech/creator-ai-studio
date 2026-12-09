@@ -56,6 +56,21 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  Future<void> _google() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await AuthService.signInWithGoogle();
+    } on AuthFailure catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _forgot() async {
     final controller = TextEditingController(text: _email.text);
     final email = await showModalBottomSheet<String>(
@@ -200,6 +215,26 @@ class _AuthScreenState extends State<AuthScreen> {
                       _busy
                           ? const SizedBox(height: 56, child: Center(child: CircularProgressIndicator(color: AppColors.amber)))
                           : AmberButton(label: _signUp ? 'Create account' : 'Sign in', onTap: _submit),
+                      const SizedBox(height: 14),
+                      const Row(children: [
+                        Expanded(child: Divider(color: AppColors.stroke)),
+                        Padding(padding: EdgeInsets.symmetric(horizontal: 10), child: Text('or', style: TextStyle(color: AppColors.muted))),
+                        Expanded(child: Divider(color: AppColors.stroke)),
+                      ]),
+                      const SizedBox(height: 14),
+                      SizedBox(
+                        height: 54,
+                        child: OutlinedButton.icon(
+                          onPressed: _busy ? null : _google,
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.text,
+                            side: const BorderSide(color: AppColors.stroke),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                          ),
+                          icon: const Text('G', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.amberLight)),
+                          label: const Text('Continue with Google', style: TextStyle(fontWeight: FontWeight.w700)),
+                        ),
+                      ),
                       const SizedBox(height: 20),
                       Wrap(
                         alignment: WrapAlignment.center,

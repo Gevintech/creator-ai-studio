@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 
-enum MediaType { image, video }
+enum MediaType { image, video, audio }
 
 /// Anything that can be opened in the detail viewer.
 class MediaRef {
@@ -100,7 +100,7 @@ class Creation {
 
   factory Creation.fromJson(Map<String, dynamic> json) => Creation(
         id: json['id'] as String,
-        type: json['type'] == 'video' ? MediaType.video : MediaType.image,
+        type: MediaType.values.firstWhere((t) => t.name == json['type'], orElse: () => MediaType.image),
         prompt: (json['prompt'] ?? '') as String,
         style: (json['style'] ?? '') as String,
         asset: json['asset'] as String,
@@ -177,7 +177,7 @@ class InboxItem {
 
 /// A one-tap effect: the user picks a photo and lands in a studio with this prompt ready.
 class AiEffect {
-  const AiEffect({required this.name, required this.icon, required this.prompt, required this.type, required this.colors});
+  const AiEffect({required this.name, required this.icon, required this.prompt, required this.type, required this.colors, this.tool});
   final String name;
   final IconData icon;
   final String prompt;
@@ -185,4 +185,7 @@ class AiEffect {
   /// image = edit the photo, video = animate the photo.
   final MediaType type;
   final List<Color> colors;
+
+  /// Set for tools that run straight away: 'removebg', 'upscale', or 'talk' (opens the voice studio).
+  final String? tool;
 }

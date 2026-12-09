@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:gal/gal.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/models.dart';
@@ -13,6 +15,7 @@ import '../data/sample_data.dart';
 import '../services/api.dart';
 import '../services/notification_service.dart';
 import '../services/photo.dart';
+import '../services/watermark.dart';
 
 /// Single source of truth for the app. Everything is stored on the device.
 class AppState extends ChangeNotifier {
@@ -27,6 +30,11 @@ class AppState extends ChangeNotifier {
   static const _kInbox = 'inbox';
   static const _kPro = 'pro_plan';
   static const _kDaily = 'daily_claimed_on';
+  static const _kPaid = 'paid_user';
+  static const _kProUntil = 'pro_until';
+  static const _kSubToken = 'sub_token';
+  static const _kSubProduct = 'sub_product';
+  static const _kReported = 'reported_ids';
 
   SharedPreferences? _prefs;
 
@@ -57,6 +65,15 @@ class AppState extends ChangeNotifier {
   /// Local date (yyyy-mm-dd) the daily free credits were last claimed.
   String? dailyClaimedOn;
   bool get dailyAvailable => dailyClaimedOn != _today();
+  int dailyStreak = 0;
+
+  /// True once the user bought credits or a plan: no watermark.
+  bool paid = false;
+  DateTime? proUntil;
+  String? inviteCode;
+
+  /// Free users' images get a small watermark when saved or shared.
+  bool get watermark => !paid && !isPro;
   static String _today() => DateTime.now().toIso8601String().substring(0, 10);
 
   Future<void> load() async {
@@ -70,6 +87,9 @@ class AppState extends ChangeNotifier {
     notifications = p.getBool(_kNotify) ?? true;
     isPro = p.getBool(_kPro) ?? false;
     dailyClaimedOn = p.getString(_kDaily);
+    paid = p.getBool(_kPaid) ?? false;
+    proUntil = DateTime.tryParse(p.getString(_kProUntil) ?? '');
+    if (isPro && proUntil != null && proUntil!.isBefore(DateTime.now())) isPro = false;
     try {
       final raw = p.getString(_kInbox);
       if (raw != null) {
@@ -235,6 +255,8 @@ class AppState extends ChangeNotifier {
     if (_loadedUid == uid) return;
     _loadedUid = uid;
     refreshAccount();
+    // Adds a renewed plan's credits and keeps Pro status current.
+    syncSubscription();
   }
 
   Future<void> refreshAccount() async {
@@ -246,6 +268,11 @@ class AppState extends ChangeNotifier {
       generationHistory =
           List<Map<String, dynamic>>.from((r['generations'] as List).map((e) => Map<String, dynamic>.from(e as Map)));
       accountError = null;
+      if (r['paid'] == true && !paid) {
+        paid = true;
+        await _prefs?.setBool(_kPaid, true);
+      }
+      if (r['inviteCode'] is String) inviteCode = r['inviteCode'] as String;
       final trial = r['trialMessage'];
       if (trial is String) await notify('Welcome to Creator Ai', trial, 'credits');
     } on ApiError catch (e) {
@@ -254,20 +281,37 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Runs a real AI generation on the server. Returns null on success,
-  /// 'insufficient_credits', or a message to show.
-  Future<String?> generate({
-    required MediaType type,
+  /// What a server job kind produces.
+  static MediaType mediaFor(String kind) => switch (kind) {
+        'video' || 'talking' => MediaType.video,
+        'music' || 'voice' => MediaType.audio,
+        _ => MediaType.image,
+      };
+
+  /// Results of the last successful job (several for multi-image).
+  List<Creation> lastResults = const [];
+
+  /// Runs a real AI job on the server (any kind). Returns null on success,
+  /// 'insufficient_credits', or a message to show. Results go to [lastResults].
+  Future<String?> create({
+    required String kind,
     required String prompt,
-    required Map<String, dynamic> options,
+    Map<String, dynamic> options = const {},
     required String style,
-    required String aspect,
+    String aspect = '',
     PickedPhoto? photo,
+    String? sourceUrl,
   }) async {
-    final kind = type == MediaType.video ? 'video' : 'image';
+    final type = mediaFor(kind);
     String id;
     try {
-      final r = await Api.generate({'kind': kind, 'prompt': prompt, ...options, if (photo != null) 'image': photo.dataUri});
+      final r = await Api.generate({
+        'kind': kind,
+        'prompt': prompt,
+        ...options,
+        if (photo != null) 'image': photo.dataUri,
+        if (sourceUrl != null) 'source': sourceUrl,
+      });
       id = r['id'] as String;
       setBalance((r['credits'] as num).toInt());
     } on ApiError catch (e) {
@@ -275,15 +319,15 @@ class AppState extends ChangeNotifier {
       return e.code == 'insufficient_credits' ? 'insufficient_credits' : e.message;
     }
 
-    final deadline = DateTime.now().add(const Duration(minutes: 20));
-    String? url;
+    final deadline = DateTime.now().add(const Duration(minutes: 25));
+    List<String> urls = const [];
     while (DateTime.now().isBefore(deadline)) {
       await Future<void>.delayed(Duration(seconds: type == MediaType.video ? 6 : 3));
       try {
         final s = await Api.generation(id);
-        setBalance((s['credits'] as num).toInt());
+        if (s['credits'] is num) setBalance((s['credits'] as num).toInt());
         if (s['status'] == 'completed') {
-          url = s['url'] as String?;
+          urls = ((s['urls'] as List?) ?? [s['url']]).whereType<String>().toList();
           break;
         }
         if (s['status'] == 'failed') {
@@ -294,32 +338,179 @@ class AppState extends ChangeNotifier {
         if (e.message.contains('sign in')) return e.message;
       }
     }
-    if (url == null) return 'Still working. Check Credits later; failed jobs are refunded automatically.';
+    if (urls.isEmpty) return 'Still working. Check Credits later; failed jobs are refunded automatically.';
 
-    await addCreations([
-      Creation(
-        id: id,
-        type: type,
-        prompt: prompt,
-        style: style,
-        asset: type == MediaType.image ? url : Assets.all[creations.length % Assets.all.length],
-        aspect: aspect,
-        createdAt: DateTime.now(),
-        mediaUrl: url,
-      ),
-    ]);
-    if (saveToGallery) await _saveToGallery(url, type);
+    final now = DateTime.now();
+    final items = [
+      for (var i = 0; i < urls.length; i++)
+        Creation(
+          id: i == 0 ? id : '$id-$i',
+          type: type,
+          prompt: prompt,
+          style: style,
+          asset: type == MediaType.image ? urls[i] : Assets.all[(creations.length + i) % Assets.all.length],
+          aspect: aspect,
+          createdAt: now,
+          mediaUrl: urls[i],
+        ),
+    ];
+    lastResults = items;
+    await addCreations(items);
+    if (saveToGallery && type != MediaType.audio) {
+      for (final c in items) {
+        await saveToDevice(c.mediaUrl!, type);
+      }
+    }
     final short = prompt.length > 50 ? '${prompt.substring(0, 50)}…' : prompt;
-    await notify('Your $kind is ready', '"$short" · $credits credits left', kind);
+    final what = switch (kind) {
+      'music' => 'song',
+      'voice' => 'voice-over',
+      'talking' => 'talking photo',
+      'upscale' || 'removebg' => 'image',
+      _ => kind,
+    };
+    await notify('Your $what is ready', '"$short" · $credits credits left', type == MediaType.video ? 'video' : 'image');
     refreshAccount();
     return null;
   }
 
+  /// Older callers (image and video studios).
+  Future<String?> generate({
+    required MediaType type,
+    required String prompt,
+    required Map<String, dynamic> options,
+    required String style,
+    required String aspect,
+    PickedPhoto? photo,
+  }) =>
+      create(
+        kind: type == MediaType.video ? 'video' : 'image',
+        prompt: prompt,
+        options: options,
+        style: style,
+        aspect: aspect,
+        photo: photo,
+      );
+
   /// Rewrites a short idea into a detailed prompt. Free. Returns the new prompt,
   /// or throws [ApiError] with a message to show.
-  Future<String> enhancePrompt(String text, {required MediaType type, bool photo = false}) async {
-    final r = await Api.enhance(text, kind: type == MediaType.video ? 'video' : 'image', photo: photo);
+  Future<String> enhancePrompt(String text, {required MediaType type, bool photo = false, String? kind}) async {
+    final r = await Api.enhance(text, kind: kind ?? (type == MediaType.video ? 'video' : 'image'), photo: photo);
     return (r['prompt'] as String).trim();
+  }
+
+  /// Writes song lyrics from an idea. Free.
+  Future<String> writeLyrics(String idea) async {
+    final r = await Api.enhance(idea, kind: 'lyrics', photo: false);
+    return (r['prompt'] as String).trim();
+  }
+
+  // ---------------- Subscriptions & invites ----------------
+  bool get hasSubscriptionToken => _prefs?.getString(_kSubToken) != null;
+
+  /// Verifies a subscription with the server, adds this period's credits, and updates Pro.
+  Future<String?> syncSubscription({String? productId, String? token}) async {
+    final pid = productId ?? _prefs?.getString(_kSubProduct);
+    final tok = token ?? _prefs?.getString(_kSubToken);
+    if (pid == null || tok == null) return null;
+    try {
+      final r = await Api.subscription(pid, tok);
+      await _prefs?.setString(_kSubProduct, pid);
+      await _prefs?.setString(_kSubToken, tok);
+      if (r['credits'] is num) setBalance((r['credits'] as num).toInt());
+      final active = r['active'] == true;
+      proUntil = active ? DateTime.tryParse(r['expiry']?.toString() ?? '') : null;
+      await _prefs?.setString(_kProUntil, proUntil?.toIso8601String() ?? '');
+      await setPro(active);
+      if (active) {
+        paid = true;
+        await _prefs?.setBool(_kPaid, true);
+      }
+      final added = (r['added'] as num?)?.toInt() ?? 0;
+      if (added > 0) await notify('Pro credits added', '+$added credits from your plan', 'pro');
+      return active ? null : 'Your plan is not active.';
+    } on ApiError catch (e) {
+      return e.message;
+    }
+  }
+
+  void markPaid() {
+    paid = true;
+    _prefs?.setBool(_kPaid, true);
+    notifyListeners();
+  }
+
+  /// Redeems a friend's invite code. Returns a message to show.
+  Future<String> redeemInvite(String code) async {
+    try {
+      final r = await Api.referral(code.trim());
+      if (r['credits'] is num) setBalance((r['credits'] as num).toInt());
+      return r['message']?.toString() ?? 'Invite code applied.';
+    } on ApiError catch (e) {
+      return e.message;
+    }
+  }
+
+  // ---------------- Reporting ----------------
+  /// Hides a reported creation on this phone. The report itself is emailed to support.
+  Future<void> reportCreation(String id) async {
+    final list = _prefs?.getStringList(_kReported) ?? <String>[];
+    await _prefs?.setStringList(_kReported, [...list, id]);
+    await deleteCreation(id);
+  }
+
+  // ---------------- Save & share ----------------
+  Future<Uint8List?> _download(String url) async {
+    try {
+      final res = await http.get(Uri.parse(url)).timeout(const Duration(seconds: 90));
+      return res.statusCode == 200 ? res.bodyBytes : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static String _ext(MediaType type, Uint8List bytes) => switch (type) {
+        MediaType.video => 'mp4',
+        MediaType.audio => 'mp3',
+        MediaType.image => sniffImageMime(bytes) == 'image/png' ? 'png' : 'jpg',
+      };
+
+  /// Saves to the phone's gallery (images/videos). Audio is offered through the share sheet.
+  Future<bool> saveToDevice(String url, MediaType type) async {
+    if (type == MediaType.audio) return shareMedia(url, type, text: 'Made with Creator Ai');
+    try {
+      if (!await Gal.hasAccess(toAlbum: true) && !await Gal.requestAccess(toAlbum: true)) return false;
+      var bytes = await _download(url);
+      if (bytes == null) return false;
+      if (type == MediaType.image) {
+        if (watermark) bytes = await addWatermark(bytes);
+        await Gal.putImageBytes(bytes, album: 'Creator Ai');
+      } else {
+        final dir = await getTemporaryDirectory();
+        final file = File('${dir.path}/creator_${DateTime.now().millisecondsSinceEpoch}.mp4');
+        await file.writeAsBytes(bytes);
+        await Gal.putVideo(file.path, album: 'Creator Ai');
+        await file.delete();
+      }
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Shares the actual file (Instagram, WhatsApp, TikTok...).
+  Future<bool> shareMedia(String url, MediaType type, {String? text}) async {
+    var bytes = await _download(url);
+    if (bytes == null) return false;
+    if (type == MediaType.image && watermark) bytes = await addWatermark(bytes);
+    final dir = await getTemporaryDirectory();
+    final file = File('${dir.path}/creator_ai_${DateTime.now().millisecondsSinceEpoch}.${_ext(type, bytes)}');
+    await file.writeAsBytes(bytes);
+    await SharePlus.instance.share(ShareParams(
+      files: [XFile(file.path)],
+      text: text ?? 'Made with Creator Ai · https://play.google.com/store/apps/details?id=com.creatorai.pro',
+    ));
+    return true;
   }
 
   /// Claims today's free credits. Returns a message to show.
@@ -327,33 +518,13 @@ class AppState extends ChangeNotifier {
     try {
       final r = await Api.claimDaily();
       if (r['credits'] is num) setBalance((r['credits'] as num).toInt());
+      if (r['streak'] is num) dailyStreak = (r['streak'] as num).toInt();
       dailyClaimedOn = _today();
       await _prefs?.setString(_kDaily, dailyClaimedOn!);
       notifyListeners();
       return r['message']?.toString() ?? 'Free credits added.';
     } on ApiError catch (e) {
       return e.message;
-    }
-  }
-
-  /// Downloads a finished creation into the phone's gallery (Creator Ai album).
-  Future<bool> _saveToGallery(String url, MediaType type) async {
-    try {
-      if (!await Gal.hasAccess(toAlbum: true) && !await Gal.requestAccess(toAlbum: true)) return false;
-      final res = await http.get(Uri.parse(url));
-      if (res.statusCode != 200) return false;
-      if (type == MediaType.image) {
-        await Gal.putImageBytes(res.bodyBytes, album: 'Creator Ai');
-      } else {
-        final dir = await getTemporaryDirectory();
-        final file = File('${dir.path}/creator_${DateTime.now().millisecondsSinceEpoch}.mp4');
-        await file.writeAsBytes(res.bodyBytes);
-        await Gal.putVideo(file.path, album: 'Creator Ai');
-        await file.delete();
-      }
-      return true;
-    } catch (_) {
-      return false;
     }
   }
 
@@ -387,7 +558,7 @@ class AppState extends ChangeNotifier {
       final recent = messages.length > 12 ? messages.sublist(messages.length - 12) : messages;
       final r = await Api.chat(recent.map((m) => {'fromUser': m.fromUser, 'text': m.text}).toList());
       reply = r['reply'] as String;
-      setBalance((r['credits'] as num).toInt());
+      if (r['credits'] is num) setBalance((r['credits'] as num).toInt());
     } on ApiError catch (e) {
       if (e.credits != null) setBalance(e.credits!);
       if (e.code == 'insufficient_credits') {

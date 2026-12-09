@@ -11,7 +11,7 @@ class UpgradePopup extends StatelessWidget {
 
   static Future<void> maybeShow(BuildContext context) async {
     final state = AppScope.read(context);
-    if (!state.shouldShowUpgrade()) return;
+    if (state.isPro || !state.shouldShowUpgrade()) return;
     await showDialog<void>(
       context: context,
       barrierColor: Colors.black.withValues(alpha: 0.75),
@@ -43,15 +43,15 @@ class UpgradePopup extends StatelessWidget {
                 child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 40),
               ),
               const SizedBox(height: 16),
-              const Text('Go Premium', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+              const Text('Go Pro', style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
-              Text('You have $credits credits. Upgrade to raise your limits and create more.',
+              Text('You have $credits credits. Go Pro for fresh credits every week and no watermark.',
                   textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
               const SizedBox(height: 18),
-              const _Perk(Icons.image_rounded, 'Up to 300 images with the Premium pack'),
-              const _Perk(Icons.videocam_rounded, 'Longer 10s and sharper 720p videos'),
-              const _Perk(Icons.chat_bubble_rounded, 'Hundreds of chat messages'),
-              const _Perk(Icons.all_inclusive_rounded, 'Credits never expire'),
+              const _Perk(Icons.bolt_rounded, '150 credits every week, or 200 a month on yearly'),
+              const _Perk(Icons.music_note_rounded, 'Songs, talking photos, HD videos'),
+              const _Perk(Icons.water_drop_outlined, 'No watermark on your images'),
+              const _Perk(Icons.all_inclusive_rounded, 'Credits never expire · cancel anytime'),
               const SizedBox(height: 18),
               AmberButton(
                 label: 'Upgrade now',

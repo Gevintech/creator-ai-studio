@@ -85,8 +85,8 @@ class ProfileScreen extends StatelessWidget {
 
   void _helpCenter(BuildContext context) {
     const faq = [
-      ('How do credits work?', 'Images cost 5-20 credits, videos 40-170, and each chat message 1. Credits never expire.'),
-      ('My creation failed', 'Failed images and videos are refunded automatically. Check Credits & history.'),
+      ('How do credits work?', 'Images cost 2-25 credits, videos 40-170, songs 10, voice-overs 5, talking photos 60-120 and each chat message 1. Credits never expire. See Buy credits for the full list.'),
+      ('My creation failed', 'Failed creations are refunded automatically. Check Credits & history.'),
       ('I paid but have no credits', 'Open Buy credits and tap Retry on the status card. Your payment stays safe until the credits are confirmed.'),
       ('Where are my creations?', 'Recent work is on Home and in My creations. Turn on "Save to gallery" to keep copies on your phone.'),
       ('How do I delete my account?', 'Profile > Delete account removes your sign-in permanently.'),
@@ -169,9 +169,50 @@ class ProfileScreen extends StatelessWidget {
     }
   }
 
+  Future<void> _redeemInvite(BuildContext context, AppState state) async {
+    final controller = TextEditingController();
+    final code = await showDialog<String>(
+      context: context,
+      builder: (c) => AlertDialog(
+        backgroundColor: AppColors.surfaceHigh,
+        title: const Text('Enter invite code'),
+        content: TextField(
+          controller: controller,
+          textCapitalization: TextCapitalization.characters,
+          decoration: const InputDecoration(hintText: "Your friend's code"),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.pop(c, controller.text), child: const Text('Apply')),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (code == null || code.trim().isEmpty || !context.mounted) return;
+    final msg = await state.redeemInvite(code);
+    if (context.mounted) showToast(context, msg);
+  }
+
   Future<void> _deleteAccount(BuildContext context, AppState state) async {
-    final pw = await _askPassword(context, 'Delete account?', 'Delete forever');
-    if (pw == null || !context.mounted) return;
+    String? pw;
+    if (AuthService.usesGoogle) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          backgroundColor: AppColors.surfaceHigh,
+          title: const Text('Delete account?'),
+          content: const Text('Your account and credits are removed forever. Confirm with Google to continue.'),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+            TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Delete forever', style: TextStyle(color: AppColors.error))),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) return;
+    } else {
+      pw = await _askPassword(context, 'Delete account?', 'Delete forever');
+      if (pw == null || !context.mounted) return;
+    }
     try {
       await AuthService.deleteAccount(pw);
       await state.clearChat();
@@ -297,12 +338,19 @@ class ProfileScreen extends StatelessWidget {
                 child: Column(children: [
                   _LinkRow(
                     icon: Icons.card_giftcard_rounded,
-                    label: 'Invite friends',
+                    label: 'Invite friends · +15 credits each',
                     onTap: () => SharePlus.instance.share(ShareParams(
                       subject: 'Try Creator Ai',
-                      text: 'I make cinematic AI images and videos with Creator Ai. Get it free: '
+                      text: 'I make AI images, videos and songs with Creator Ai. '
+                          '${state.inviteCode != null ? 'Use my invite code ${state.inviteCode} after signing up and we both get 15 free credits! ' : ''}'
                           'https://play.google.com/store/apps/details?id=com.creatorai.pro',
                     )),
+                  ),
+                  _LinkRow(
+                    icon: Icons.redeem_rounded,
+                    label: 'Enter an invite code',
+                    trailing: state.inviteCode == null ? null : 'Yours: ${state.inviteCode}',
+                    onTap: () => _redeemInvite(context, state),
                   ),
                   _LinkRow(
                     icon: Icons.notifications_none_rounded,
@@ -348,7 +396,8 @@ class ProfileScreen extends StatelessWidget {
                         'Privacy policy',
                         'We store your account email, credit balance, purchases and creation history to run the app. '
                             'We also send your device\'s Android ID to our server to prevent free-trial abuse and fraud; it is never shared or used for ads. '
-                            'Prompts, chat messages and any photos you choose are sent to our AI provider (fal.ai) only to produce your results; we do not keep your photos. '
+                            'If you sign in with Google we receive your name and email. Purchases and subscriptions are handled by Google Play. '
+                            'Prompts, lyrics, chat messages, text for voice-overs and any photos you choose are sent to our AI provider (fal.ai) only to produce your results; we do not keep your photos. '
                             'Chats and settings stay on your device. We never sell your data. '
                             'Delete your account anytime in Profile. Questions: $supportEmail',
                       ),

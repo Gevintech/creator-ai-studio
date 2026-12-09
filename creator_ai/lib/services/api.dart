@@ -27,7 +27,7 @@ class Api {
   static Future<Map<String, dynamic>> _send(Future<http.Response> Function(Map<String, String>) call) async {
     late http.Response res;
     try {
-      res = await call(await _headers()).timeout(const Duration(seconds: 60));
+      res = await call(await _headers()).timeout(const Duration(seconds: 90));
     } on ApiError {
       rethrow;
     } catch (_) {
@@ -59,6 +59,15 @@ class Api {
         headers: h,
         body: jsonEncode({'prompt': prompt, 'kind': kind, 'photo': photo}),
       ));
+
+  static Future<Map<String, dynamic>> subscription(String productId, String token) => _send((h) => http.post(
+        Uri.parse('$_base/subscription'),
+        headers: h,
+        body: jsonEncode({'productId': productId, 'purchaseToken': token}),
+      ));
+
+  static Future<Map<String, dynamic>> referral(String code) =>
+      _send((h) => http.post(Uri.parse('$_base/referral'), headers: h, body: jsonEncode({'code': code})));
 
   static Future<Map<String, dynamic>> claimDaily() => _send((h) => http.post(Uri.parse('$_base/daily'), headers: h));
 

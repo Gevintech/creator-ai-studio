@@ -22,3 +22,9 @@
 - Shared Flutter backdrops and glass panels provide a Material surface beneath interactive children. Why: decorated ancestors otherwise hide ListTile ink and fail Flutter 3.50 widget checks.
 - Credits, fal.ai generation and Google Play purchase verification live server-side in this repo's TanStack routes under `src/routes/api/public/app/*` (Firebase ID token auth, Lovable Cloud tables, FAL_KEY secret); the Flutter app calls them via `lib/services/api.dart`. The web UI itself stays unused. Why: AI keys and balances must never be in the APK.
 - CI builds Android with JDK 21 and `patch_android.py` disables plugin `lintVital*` release tasks. Why: Android lint crashed on JDK 17 inside firebase_core (NoSuchMethodError List.removeLast), blocking release builds; app code is still gated by flutter analyze/tests.
+- Credit prices live in `src/lib/billing.server.ts` (with the AI cost behind each) and are mirrored in the app (`imageCosts`, `musicCost`, `voiceCost`, talking/tool costs, `Products.plans`) with `test/credits_test.dart` keeping them in sync. Every action must earn ~1.7x its AI cost even at the cheapest credit price sold (yearly plan). Why: avoid losses.
+- Free credits are bounded: daily credits only when balance < 20 (streak bonus every 7th day), invite codes once per account and device within 7 days of sign-up. Why: free users can't farm or hoard credits for expensive videos.
+- Subscriptions (`pro_weekly`, `pro_yearly`) are verified server-side (`/subscription`, subscriptionsv2) and credited once per Google order id (monthly for yearly); the app re-syncs on launch. Why: renewals add credits without a push backend.
+- Prompts are screened by `unsafePrompt` on the server and every creation has a Report button (emails support, hides locally). Why: Google Play AI-generated content policy.
+- User photos are sent as data URIs only to fal.ai and never stored; creations stay on the device (no cloud library). Why: user's choice and privacy.
+

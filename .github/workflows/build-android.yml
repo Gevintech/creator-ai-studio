@@ -82,7 +82,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Creator Ai 1.1.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
+          name: Creator Ai 1.2.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
           body: Signed release build. Upload app-release.aab to Play Console; app-release.apk is for direct install testing.
           files: |
             creator_ai/build/app/outputs/flutter-apk/app-release.apk

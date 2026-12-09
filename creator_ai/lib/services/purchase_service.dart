@@ -18,6 +18,17 @@ class Products {
     pro: (name: 'Pro', credits: 700, price: r'$19.99'),
     premium: (name: 'Premium', credits: 1500, price: r'$38.99'),
   };
+
+  /// Subscriptions. Create these subscription ids (with a base plan each) in Google Play Console.
+  static const weekly = 'pro_weekly';
+  static const yearly = 'pro_yearly';
+
+  static const plans = <String, ({String name, int credits, String every, String price})>{
+    weekly: (name: 'Pro Weekly', credits: 150, every: 'week', price: r'$6.99'),
+    yearly: (name: 'Pro Yearly', credits: 200, every: 'month', price: r'$49.99'),
+  };
+
+  static bool isPlan(String id) => plans.containsKey(id);
 }
 
 /// Where a credit-pack purchase is in its life.
@@ -39,9 +50,12 @@ class PurchaseStatusInfo {
 /// Google Play Billing. Credits are added by the server only after Google confirms the payment.
 /// Unconfirmed payments stay unconsumed in Google Play, so they are found again and retried.
 class PurchaseService {
-  PurchaseService({required this.onCredited, required this.onError});
+  PurchaseService({required this.onCredited, required this.onError, this.onSubscription});
 
   final void Function(String productId, int balance) onCredited;
+
+  /// Verifies a subscription with the server. Returns null when active, or a message.
+  final Future<String?> Function(String productId, String token)? onSubscription;
   final void Function(String message) onError;
   final ValueNotifier<PurchaseStatusInfo> status = ValueNotifier(PurchaseStatusInfo.idle);
   StreamSubscription<List<PurchaseDetails>>? _sub;
@@ -58,9 +72,10 @@ class PurchaseService {
       _sub = _iap.purchaseStream.listen(_handle, onError: (_) {
         _set(const PurchaseStatusInfo(PurchasePhase.failed, message: 'Google Play could not finish the payment. Please try again.'));
       });
-      final res = await _iap.queryProductDetails(Products.packs.keys.toSet());
+      final res = await _iap.queryProductDetails({...Products.packs.keys, ...Products.plans.keys});
       for (final p in res.productDetails) {
-        products[p.id] = p;
+        // Subscriptions list one entry per offer; keep the first (base plan or intro offer).
+        products.putIfAbsent(p.id, () => p);
       }
       // Re-delivers any paid pack whose credits were never confirmed.
       await _iap.restorePurchases();
@@ -84,7 +99,11 @@ class PurchaseService {
     }
     _set(PurchaseStatusInfo(PurchasePhase.buying, productId: id));
     try {
-      await _iap.buyConsumable(purchaseParam: PurchaseParam(productDetails: product));
+      if (Products.isPlan(id)) {
+        await _iap.buyNonConsumable(purchaseParam: PurchaseParam(productDetails: product));
+      } else {
+        await _iap.buyConsumable(purchaseParam: PurchaseParam(productDetails: product));
+      }
     } catch (_) {
       _set(PurchaseStatusInfo(PurchasePhase.failed, productId: id, message: 'Could not open Google Play. Please try again.'));
     }
@@ -105,6 +124,23 @@ class PurchaseService {
 
   Future<void> _verify(PurchaseDetails p) async {
     _set(PurchaseStatusInfo(PurchasePhase.verifying, productId: p.productID));
+    if (Products.isPlan(p.productID)) {
+      final err = await onSubscription?.call(p.productID, p.verificationData.serverVerificationData);
+      if (err == null) {
+        // Acknowledge only after the server confirmed it (unacknowledged plans are refunded by Google).
+        if (p.pendingCompletePurchase) await _iap.completePurchase(p);
+        _unconfirmed = null;
+        _set(PurchaseStatusInfo(PurchasePhase.confirmed, productId: p.productID));
+      } else if (p.status == PurchaseStatus.restored) {
+        // An expired plan found while restoring: nothing to do.
+        _set(PurchaseStatusInfo.idle);
+      } else {
+        _unconfirmed = p;
+        _set(PurchaseStatusInfo(PurchasePhase.failed,
+            productId: p.productID, canRetry: true, message: '$err Your payment is safe - tap Retry.'));
+      }
+      return;
+    }
     try {
       final r = await Api.purchase(p.productID, p.verificationData.serverVerificationData);
       final balance = (r['credits'] as num).toInt();

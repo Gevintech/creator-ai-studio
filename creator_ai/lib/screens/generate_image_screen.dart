@@ -14,7 +14,9 @@ import 'paywall_screen.dart';
 import 'shell_screen.dart';
 import 'studio_tools.dart';
 
-const _imageCosts = {'Low': 5, 'Medium': 10, 'High': 20};
+/// Credits per image, by quality (keep in sync with the server's IMAGE_COST).
+const imageCosts = {'Fast': 2, 'Standard': 4, 'HD': 10, 'Ultra': 25};
+const _qualityKey = {'Fast': 'fast', 'Standard': 'low', 'HD': 'medium', 'Ultra': 'high'};
 
 class GenerateImageScreen extends StatefulWidget {
   const GenerateImageScreen({super.key, this.onBack});
@@ -29,7 +31,12 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> with StudioTo
   final _prompt = TextEditingController();
   String _style = 'Cinematic';
   String _aspect = '1:1';
-  String _quality = 'Low';
+  String _quality = 'Standard';
+  int _count = 1;
+
+  /// Photo edits can't use Fast (FLUX can't edit photos).
+  String get _effectiveQuality => photo != null && _quality == 'Fast' ? 'Standard' : _quality;
+  int get _cost => imageCosts[_effectiveQuality]! * _count;
   bool _generating = false;
 
   @override
@@ -70,7 +77,7 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> with StudioTo
       showToast(context, photo == null ? 'Describe the image you want' : 'Describe how to change your photo');
       return;
     }
-    final cost = _imageCosts[_quality]!;
+    final cost = _cost;
     if (state.credits < cost) {
       PaywallScreen.open(context, reason: 'This image needs $cost credits. You have ${state.credits}.');
       return;
@@ -81,8 +88,8 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> with StudioTo
     final err = await state.generate(
       type: MediaType.image,
       prompt: useStyle ? '$text, $_style style' : text,
-      options: {'quality': _quality.toLowerCase(), 'aspect': _aspect},
-      style: photo == null ? '$_style · $_quality' : 'Photo edit · $_quality',
+      options: {'quality': _qualityKey[_effectiveQuality], 'aspect': _aspect, 'count': _count},
+      style: photo == null ? '$_style · $_effectiveQuality' : 'Photo edit · $_effectiveQuality',
       aspect: _aspect,
       photo: photo,
     );
@@ -93,7 +100,7 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> with StudioTo
     } else if (err != null) {
       showToast(context, err);
     } else {
-      showToast(context, 'Image ready · ${state.credits} credits left');
+      showToast(context, '${_count > 1 ? '$_count images' : 'Image'} ready · ${state.credits} credits left');
     }
   }
 
@@ -133,9 +140,20 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> with StudioTo
                       Expanded(child: CompactChoice(value: _style, options: imageStyles.take(4).toList(), onChanged: (v) => setState(() => _style = v))),
                       const SizedBox(width: 8),
                     ],
-                    Expanded(child: CompactChoice(value: _quality, options: _imageCosts.keys.toList(), onChanged: (v) => setState(() => _quality = v))),
+                    Expanded(
+                      child: CompactChoice(
+                        value: _effectiveQuality,
+                        options: [for (final q in imageCosts.keys) if (photo == null || q != 'Fast') q],
+                        onChanged: (v) => setState(() => _quality = v),
+                      ),
+                    ),
                     const SizedBox(width: 8),
-                    Expanded(child: CompactChoice(value: _aspect, options: const ['1:1', '4:5', '9:16'], onChanged: (v) => setState(() => _aspect = v))),
+                    Expanded(child: CompactChoice(value: _aspect, options: const ['1:1', '4:5', '9:16', '16:9'], onChanged: (v) => setState(() => _aspect = v))),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 64,
+                      child: CompactChoice(value: '×$_count', options: const ['×1', '×2', '×4'], onChanged: (v) => setState(() => _count = int.parse(v.substring(1)))),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -145,7 +163,7 @@ class _GenerateImageScreenState extends State<GenerateImageScreen> with StudioTo
                 hint: photo == null ? 'Describe the image you want to create...' : 'How should your photo change? e.g. turn me into an anime hero',
                 loading: _generating,
                 buttonLabel: photo == null ? 'Create image' : 'Edit photo',
-                cost: _imageCosts[_quality]!,
+                cost: _cost,
                 balance: state.credits,
                 photo: photo?.bytes,
                 photoLabel: 'Editing your photo',

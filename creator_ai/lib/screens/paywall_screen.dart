@@ -5,7 +5,7 @@ import '../state/app_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 
-/// Buy Credits: four credit packs paid through Google Play.
+/// Pro plans (weekly / yearly subscriptions) and credit packs, paid through Google Play.
 class PaywallScreen extends StatefulWidget {
   const PaywallScreen({super.key, this.reason});
 
@@ -21,14 +21,20 @@ class PaywallScreen extends StatefulWidget {
 class _PaywallScreenState extends State<PaywallScreen> {
   late final PurchaseService _store;
   bool _loading = true;
-  String _selected = Products.creator;
+  String _selected = Products.yearly;
 
   @override
   void initState() {
     super.initState();
+    final state = AppScope.read(context);
     _store = PurchaseService(
       onCredited: _credited,
       onError: (_) {}, // shown in the status banner
+      onSubscription: (id, token) async {
+        final err = await state.syncSubscription(productId: id, token: token);
+        if (err == null && mounted) _subscribed(id);
+        return err;
+      },
     );
     _store.start().whenComplete(() {
       if (mounted) setState(() => _loading = false);
@@ -41,13 +47,23 @@ class _PaywallScreenState extends State<PaywallScreen> {
     super.dispose();
   }
 
+  void _subscribed(String id) {
+    final plan = Products.plans[id]!;
+    _celebrate('Welcome to ${plan.name}', 'No watermark, and ${plan.credits} credits every ${plan.every}.');
+  }
+
   Future<void> _credited(String id, int balance) async {
     final state = AppScope.read(context);
     final pack = Products.packs[id];
+    state.markPaid();
     state.setBalance(balance);
     state.refreshAccount();
     await state.notify('${pack?.credits ?? ''} credits added', 'Your new balance is $balance credits.', 'credits');
     if (!mounted) return;
+    _celebrate('Payment successful', 'Balance: $balance credits');
+  }
+
+  void _celebrate(String title, String body) {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.surfaceHigh,
@@ -62,9 +78,9 @@ class _PaywallScreenState extends State<PaywallScreen> {
             child: const Icon(Icons.check_rounded, color: Colors.white, size: 44),
           ),
           const SizedBox(height: 18),
-          const Text('Payment successful', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+          Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
           const SizedBox(height: 8),
-          Text('Balance: $balance credits', style: const TextStyle(color: AppColors.muted)),
+          Text(body, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
           const SizedBox(height: 22),
           AmberButton(
             label: 'Start creating',
@@ -78,7 +94,13 @@ class _PaywallScreenState extends State<PaywallScreen> {
     );
   }
 
-  String _price(String id) => _store.products[id]?.price ?? Products.packs[id]!.price;
+  String _price(String id) => _store.products[id]?.price ?? Products.plans[id]?.price ?? Products.packs[id]!.price;
+
+  String get _buyLabel {
+    final plan = Products.plans[_selected];
+    if (plan != null) return 'Start ${plan.name} · ${_price(_selected)}';
+    return 'Buy ${Products.packs[_selected]!.credits} credits · ${_price(_selected)}';
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -90,7 +112,7 @@ class _PaywallScreenState extends State<PaywallScreen> {
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                child: TopBar(title: 'Buy credits', onBack: () => Navigator.of(context).pop()),
+                child: TopBar(title: 'Get credits', onBack: () => Navigator.of(context).pop()),
               ),
               Expanded(
                 child: ListView(
@@ -115,12 +137,38 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     Text(widget.reason ?? 'Credits never expire. Pay only for what you create.',
                         textAlign: TextAlign.center, style: const TextStyle(color: AppColors.muted)),
                     const SizedBox(height: 20),
+                    Row(children: [
+                      const Text('Creator Pro', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      const SizedBox(width: 8),
+                      if (state.isPro)
+                        const Text('· active', style: TextStyle(color: Color(0xFF4ADE80), fontWeight: FontWeight.w800)),
+                    ]),
+                    const SizedBox(height: 6),
+                    const _Benefit('Fresh credits every week or month - best price per credit'),
+                    const _Benefit('No watermark on your images'),
+                    const _Benefit('Cancel anytime in Google Play'),
+                    const SizedBox(height: 10),
+                    for (final e in Products.plans.entries) ...[
+                      _PackTile(
+                        name: e.value.name,
+                        credits: e.value.credits,
+                        creditsLabel: '${e.value.credits} credits every ${e.value.every}',
+                        price: '${_price(e.key)}${e.key == Products.yearly ? '/yr' : '/wk'}',
+                        badge: e.key == Products.yearly ? 'BEST VALUE' : null,
+                        selected: _selected == e.key,
+                        onTap: () => setState(() => _selected = e.key),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    const SizedBox(height: 10),
+                    const Text('Credit packs · one-time', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 10),
                     for (final e in Products.packs.entries) ...[
                       _PackTile(
                         name: e.value.name,
                         credits: e.value.credits,
                         price: _price(e.key),
-                        badge: e.key == Products.creator ? 'POPULAR' : e.key == Products.premium ? 'BEST VALUE' : null,
+                        badge: e.key == Products.creator ? 'POPULAR' : null,
                         selected: _selected == e.key,
                         onTap: () => setState(() => _selected = e.key),
                       ),
@@ -132,12 +180,17 @@ class _PaywallScreenState extends State<PaywallScreen> {
                     const GlassPanel(
                       child: Column(children: [
                         _CostRow('Chat message', 1),
-                        _CostRow('Image · low quality', 5),
-                        _CostRow('Image · medium quality', 10),
-                        _CostRow('Image · high quality', 20),
+                        _CostRow('Image · Fast', 2),
+                        _CostRow('Image · Standard (or photo edit)', 4),
+                        _CostRow('Image · HD', 10),
+                        _CostRow('Image · Ultra', 25),
+                        _CostRow('Remove background', 2),
+                        _CostRow('HD upscale', 3),
+                        _CostRow('Song or instrumental', 10),
+                        _CostRow('Voice-over', 5),
+                        _CostRow('Talking photo · short / long', 60),
                         _CostRow('Video · 5s 480p', 40),
-                        _CostRow('Video · 10s 480p', 80),
-                        _CostRow('Video · 5s 720p', 80),
+                        _CostRow('Video · 10s 480p or 5s 720p', 80),
                         _CostRow('Video · 10s 720p', 170),
                       ]),
                     ),
@@ -165,15 +218,19 @@ class _PaywallScreenState extends State<PaywallScreen> {
                         return AmberButton(
                           label: busy
                               ? (st.phase == PurchasePhase.verifying ? 'Confirming credits…' : 'Opening Google Play…')
-                              : 'Buy ${Products.packs[_selected]!.credits} credits · ${_price(_selected)}',
+                              : _buyLabel,
                           icon: busy ? Icons.hourglass_top_rounded : Icons.lock_rounded,
                           onTap: busy ? () {} : () => _store.buy(_selected),
                         );
                       },
                     ),
                   const SizedBox(height: 8),
-                  const Text('Secure one-time payment with Google Play.',
-                      textAlign: TextAlign.center, style: TextStyle(color: AppColors.muted, fontSize: 11)),
+                  Text(
+                      Products.isPlan(_selected)
+                          ? 'Renews automatically at the price shown until you cancel. Cancel anytime in Google Play > Payments & subscriptions.'
+                          : 'Secure one-time payment with Google Play.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AppColors.muted, fontSize: 11)),
                 ]),
               ),
             ],
@@ -202,10 +259,26 @@ class _CostRow extends StatelessWidget {
   }
 }
 
+class _Benefit extends StatelessWidget {
+  const _Benefit(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 3),
+        child: Row(children: [
+          const Icon(Icons.check_circle_rounded, size: 18, color: AppColors.amberLight),
+          const SizedBox(width: 8),
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 13))),
+        ]),
+      );
+}
+
 class _PackTile extends StatelessWidget {
-  const _PackTile({required this.name, required this.credits, required this.price, required this.selected, required this.onTap, this.badge});
+  const _PackTile({required this.name, required this.credits, required this.price, required this.selected, required this.onTap, this.badge, this.creditsLabel});
   final String name;
   final int credits;
+  final String? creditsLabel;
   final String price;
   final String? badge;
   final bool selected;
@@ -229,7 +302,7 @@ class _PackTile extends StatelessWidget {
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
+              Wrap(spacing: 0, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
                 Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                 if (badge != null) ...[
                   const SizedBox(width: 8),
@@ -241,7 +314,7 @@ class _PackTile extends StatelessWidget {
                 ],
               ]),
               const SizedBox(height: 2),
-              Text('$credits credits', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
+              Text(creditsLabel ?? '$credits credits', style: const TextStyle(color: AppColors.muted, fontSize: 12)),
             ]),
           ),
           Text(price, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
@@ -261,7 +334,8 @@ class _StatusBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pack = Products.packs[status.productId];
-    final name = pack == null ? 'Your pack' : '${pack.name} · ${pack.credits} credits';
+    final plan = Products.plans[status.productId];
+    final name = plan != null ? plan.name : pack == null ? 'Your pack' : '${pack.name} · ${pack.credits} credits';
     late IconData icon;
     late Color color;
     late String title;
@@ -284,8 +358,8 @@ class _StatusBanner extends StatelessWidget {
       case PurchasePhase.confirmed:
         icon = Icons.verified_rounded;
         color = const Color(0xFF4ADE80);
-        title = 'Credits confirmed';
-        body = '$name added · balance ${status.balance ?? ''} credits';
+        title = plan != null ? 'Plan active' : 'Credits confirmed';
+        body = plan != null ? '$name · credits added' : '$name added · balance ${status.balance ?? ''} credits';
       case PurchasePhase.failed:
         icon = Icons.error_outline_rounded;
         color = const Color(0xFFF87171);

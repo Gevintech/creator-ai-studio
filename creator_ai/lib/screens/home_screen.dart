@@ -7,6 +7,10 @@ import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../services/photo.dart';
 import '../widgets/media_card.dart';
+import '../widgets/tool_runner.dart';
+import 'music_screen.dart';
+import 'templates_screen.dart';
+import 'voice_screen.dart';
 import 'notifications_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
@@ -113,6 +117,8 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
             if (_category == 'All') ...[
               if (state.dailyAvailable) SliverToBoxAdapter(child: _DailyCreditsCard(state: state)),
+              const SliverToBoxAdapter(child: _SectionTitle('Create')),
+              SliverToBoxAdapter(child: _QuickActions(state: state)),
               const SliverToBoxAdapter(child: _SectionTitle('AI effects · use your photo')),
               SliverToBoxAdapter(child: _EffectsRow(state: state)),
               if (recent.isNotEmpty) ...[
@@ -140,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           aspectRatio: 0.82,
                           radius: 20,
                           showCaption: false,
-                          tag: recent[i].type == MediaType.video ? 'VIDEO' : 'IMAGE',
+                          tag: recent[i].type.name.toUpperCase(),
                         ),
                       ),
                     ),
@@ -149,7 +155,6 @@ class _HomeScreenState extends State<HomeScreen> {
               ],
               const SliverToBoxAdapter(child: _SectionTitle('Trending now')),
               SliverToBoxAdapter(child: _FeaturedDeck(back: feedItems[1], front: feedItems[0])),
-              SliverToBoxAdapter(child: _QuickActions(state: state)),
               const SliverToBoxAdapter(child: _SectionTitle('Explore')),
             ],
             SliverPadding(
@@ -262,15 +267,23 @@ class _QuickActions extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
-      child: Row(
-        children: [
+      child: Column(children: [
+        Row(children: [
           tile(Icons.image_rounded, 'Image', 'Create & edit', () => state.openImageStudio()),
           const SizedBox(width: 10),
           tile(Icons.videocam_rounded, 'Video', 'Text or photo', () => state.openVideoStudio()),
           const SizedBox(width: 10),
+          tile(Icons.music_note_rounded, 'Music', 'Songs & beats', () => MusicScreen.open(context)),
+        ]),
+        const SizedBox(height: 10),
+        Row(children: [
+          tile(Icons.record_voice_over_rounded, 'Voice', 'Talking photo', () => VoiceScreen.open(context)),
+          const SizedBox(width: 10),
+          tile(Icons.dashboard_customize_rounded, 'Templates', 'Ready ideas', () => TemplatesScreen.open(context)),
+          const SizedBox(width: 10),
           tile(Icons.forum_rounded, 'Chat', 'Get ideas', () => state.setTab(3)),
-        ],
-      ),
+        ]),
+      ]),
     );
   }
 }
@@ -312,7 +325,7 @@ class _DailyCreditsCardState extends State<_DailyCreditsCard> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('Free daily credits', style: TextStyle(fontWeight: FontWeight.w800)),
               SizedBox(height: 2),
-              Text('Claim your free credits every day', style: TextStyle(color: AppColors.muted, fontSize: 12)),
+              Text('Claim daily · bonus every 7 days in a row', style: TextStyle(color: AppColors.muted, fontSize: 12)),
             ]),
           ),
           SizedBox(width: 92, child: AmberButton(label: _busy ? '...' : 'Claim', height: 40, onTap: _busy ? null : _claim)),
@@ -337,8 +350,12 @@ class _EffectsRow extends StatelessWidget {
       if (context.mounted) showToast(context, 'Could not open your photos.');
       return;
     }
-    if (photo == null) return;
-    if (effect.type == MediaType.video) {
+    if (photo == null || !context.mounted) return;
+    if (effect.tool == 'talk') {
+      VoiceScreen.open(context, photo: photo);
+    } else if (effect.tool != null) {
+      runImageTool(context, effect.tool!, photo: photo);
+    } else if (effect.type == MediaType.video) {
       state.openVideoStudio(prompt: effect.prompt, photo: photo);
     } else {
       state.openImageStudio(prompt: effect.prompt, photo: photo);
@@ -371,7 +388,10 @@ class _EffectsRow extends StatelessWidget {
                     Row(children: [
                       Icon(e.icon, color: Colors.white, size: 26),
                       const Spacer(),
-                      if (e.type == MediaType.video) const Icon(Icons.videocam_rounded, color: Colors.white70, size: 15),
+                      if (e.tool != null)
+                        Text('${toolCosts[e.tool] ?? ''}', style: const TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w800))
+                      else if (e.type == MediaType.video)
+                        const Icon(Icons.videocam_rounded, color: Colors.white70, size: 15),
                     ]),
                     const Spacer(),
                     Text(e.name, maxLines: 2, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: Colors.white, height: 1.15)),

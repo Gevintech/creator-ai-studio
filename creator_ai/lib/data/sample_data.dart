@@ -129,6 +129,30 @@ const keepFace = 'Keep the same person, face, identity and pose.';
 /// One-tap photo effects shown on Home.
 const aiEffects = <AiEffect>[
   AiEffect(
+    name: 'Talking photo',
+    icon: Icons.record_voice_over_rounded,
+    type: MediaType.video,
+    tool: 'talk',
+    colors: [Color(0xFFE08A2E), Color(0xFF8E3F0E)],
+    prompt: '',
+  ),
+  AiEffect(
+    name: 'Remove background',
+    icon: Icons.content_cut_rounded,
+    type: MediaType.image,
+    tool: 'removebg',
+    colors: [Color(0xFF11998E), Color(0xFF38EF7D)],
+    prompt: 'Background removed',
+  ),
+  AiEffect(
+    name: 'HD upscale',
+    icon: Icons.hd_rounded,
+    type: MediaType.image,
+    tool: 'upscale',
+    colors: [Color(0xFF4568DC), Color(0xFFB06AB3)],
+    prompt: 'HD upscale',
+  ),
+  AiEffect(
     name: 'Bring to life',
     icon: Icons.play_circle_fill_rounded,
     type: MediaType.video,
@@ -206,3 +230,35 @@ const aiEffects = <AiEffect>[
     prompt: 'Slow dramatic cinematic camera dolly-in on the scene, subtle parallax, light particles drifting, film look.',
   ),
 ];
+
+/// Ready-made prompts users can tweak. Words in [brackets] are meant to be replaced.
+const promptTemplates = <String, List<(String, String)>>{
+  'Social posts': [
+    ('Instagram quote post', 'Minimal aesthetic Instagram post with the quote "[your quote]" in elegant serif typography, soft beige background, dried flowers'),
+    ('Motivational post', 'Bold motivational poster with the text "[your words]", sunrise over mountains, cinematic light, modern typography'),
+    ('Story background', 'Vertical dreamy gradient background with soft bokeh lights and space for text at the top, pastel colors'),
+  ],
+  'Wishes & events': [
+    ('Birthday card', 'Colorful birthday card that says "Happy Birthday [name]!", balloons, confetti, cake with candles, joyful style'),
+    ('Wedding invitation', 'Elegant wedding invitation for [names] on [date], floral gold frame, ivory paper texture, classy script font'),
+    ('Diwali greeting', 'Festive Diwali greeting card with glowing diyas, rangoli patterns, warm golden light and the text "Happy Diwali"'),
+    ('Eid greeting', 'Beautiful Eid Mubarak card with crescent moon, lanterns, soft teal and gold, elegant Arabic-inspired patterns'),
+    ('Christmas card', 'Cozy Christmas card with snowy cabin, warm lights, pine trees and the text "Merry Christmas"'),
+  ],
+  'Business': [
+    ('Logo', 'Modern minimalist logo for a [type of business] called "[name]", flat vector, simple icon, clean white background'),
+    ('Product ad', 'Premium advertisement photo of [your product] on a marble pedestal, soft studio lighting, luxury feel'),
+    ('YouTube thumbnail', 'Eye-catching YouTube thumbnail about [topic], bold big text "[title]", excited expression, bright contrast colors'),
+    ('Sale banner', 'Vibrant sale banner with big text "[50% OFF]", shopping bags, energetic colors, clean layout'),
+  ],
+  'Wallpapers': [
+    ('Phone wallpaper', 'Stunning vertical phone wallpaper of [subject], cinematic lighting, ultra detailed, dark moody colors'),
+    ('Anime landscape', 'Anime style landscape of a quiet town at sunset, glowing sky, cherry blossoms, peaceful mood'),
+    ('Space wallpaper', 'Epic space wallpaper with colorful nebula, distant planets and stars, deep purple and blue'),
+  ],
+  'Art & fun': [
+    ('Pet portrait', 'Royal oil painting portrait of a [dog/cat] wearing a crown and velvet cape, museum style'),
+    ('Fantasy character', 'Fantasy hero character [description], detailed armor, magical glow, epic background, concept art'),
+    ('Kids story scene', 'Cute illustrated children\'s book scene of [story moment], soft colors, friendly characters'),
+  ],
+};

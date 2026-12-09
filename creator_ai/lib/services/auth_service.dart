@@ -19,6 +19,21 @@ class AuthService {
     });
   }
 
+  /// One-tap Google sign-in through Firebase (needs Google enabled in the Firebase console).
+  static Future<void> signInWithGoogle() async {
+    await _guard(() async {
+      final provider = GoogleAuthProvider()
+        ..addScope('email')
+        ..setCustomParameters({'prompt': 'select_account'});
+      await _auth.signInWithProvider(provider);
+    });
+  }
+
+  /// True when the account signs in with Google (it has no password).
+  static bool get usesGoogle =>
+      _auth.currentUser?.providerData.any((p) => p.providerId == 'google.com') == true &&
+      _auth.currentUser?.providerData.every((p) => p.providerId != 'password') == true;
+
   static Future<void> resetPassword(String email) async {
     await _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
   }
@@ -36,11 +51,17 @@ class AuthService {
     });
   }
 
-  static Future<void> deleteAccount(String password) async {
+  /// Deletes the account. Email users confirm with their password; Google users with Google.
+  static Future<void> deleteAccount(String? password) async {
     await _guard(() async {
       final u = _auth.currentUser;
-      if (u == null || u.email == null) return;
-      await u.reauthenticateWithCredential(EmailAuthProvider.credential(email: u.email!, password: password));
+      if (u == null) return;
+      if (password == null) {
+        await u.reauthenticateWithProvider(GoogleAuthProvider());
+      } else {
+        if (u.email == null) return;
+        await u.reauthenticateWithCredential(EmailAuthProvider.credential(email: u.email!, password: password));
+      }
       await u.delete();
     });
   }
@@ -78,7 +99,12 @@ class AuthService {
       case 'requires-recent-login':
         return 'Please sign in again to continue.';
       case 'operation-not-allowed':
-        return 'Email sign-in is not enabled for this app yet.';
+        return 'This sign-in method is not enabled for this app yet.';
+      case 'web-context-canceled':
+      case 'canceled':
+        return 'Sign-in was canceled.';
+      case 'account-exists-with-different-credential':
+        return 'This email already has an account. Sign in with your email and password.';
       default:
         return 'Something went wrong ($code).';
     }

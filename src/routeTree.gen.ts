@@ -17,6 +17,8 @@ import { Route as ApiPublicAppGenerateRouteImport } from './routes/api/public/ap
 import { Route as ApiPublicAppGenerationRouteImport } from './routes/api/public/app/generation'
 import { Route as ApiPublicAppMeRouteImport } from './routes/api/public/app/me'
 import { Route as ApiPublicAppPurchaseRouteImport } from './routes/api/public/app/purchase'
+import { Route as ApiPublicAppReferralRouteImport } from './routes/api/public/app/referral'
+import { Route as ApiPublicAppSubscriptionRouteImport } from './routes/api/public/app/subscription'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -58,6 +60,17 @@ const ApiPublicAppPurchaseRoute = ApiPublicAppPurchaseRouteImport.update({
   path: '/api/public/app/purchase',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAppReferralRoute = ApiPublicAppReferralRouteImport.update({
+  id: '/api/public/app/referral',
+  path: '/api/public/app/referral',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicAppSubscriptionRoute =
+  ApiPublicAppSubscriptionRouteImport.update({
+    id: '/api/public/app/subscription',
+    path: '/api/public/app/subscription',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -68,6 +81,8 @@ export interface FileRoutesByFullPath {
   '/api/public/app/generation': typeof ApiPublicAppGenerationRoute
   '/api/public/app/me': typeof ApiPublicAppMeRoute
   '/api/public/app/purchase': typeof ApiPublicAppPurchaseRoute
+  '/api/public/app/referral': typeof ApiPublicAppReferralRoute
+  '/api/public/app/subscription': typeof ApiPublicAppSubscriptionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -78,6 +93,8 @@ export interface FileRoutesByTo {
   '/api/public/app/generation': typeof ApiPublicAppGenerationRoute
   '/api/public/app/me': typeof ApiPublicAppMeRoute
   '/api/public/app/purchase': typeof ApiPublicAppPurchaseRoute
+  '/api/public/app/referral': typeof ApiPublicAppReferralRoute
+  '/api/public/app/subscription': typeof ApiPublicAppSubscriptionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -89,6 +106,8 @@ export interface FileRoutesById {
   '/api/public/app/generation': typeof ApiPublicAppGenerationRoute
   '/api/public/app/me': typeof ApiPublicAppMeRoute
   '/api/public/app/purchase': typeof ApiPublicAppPurchaseRoute
+  '/api/public/app/referral': typeof ApiPublicAppReferralRoute
+  '/api/public/app/subscription': typeof ApiPublicAppSubscriptionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -101,6 +120,8 @@ export interface FileRouteTypes {
     | '/api/public/app/generation'
     | '/api/public/app/me'
     | '/api/public/app/purchase'
+    | '/api/public/app/referral'
+    | '/api/public/app/subscription'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -111,6 +132,8 @@ export interface FileRouteTypes {
     | '/api/public/app/generation'
     | '/api/public/app/me'
     | '/api/public/app/purchase'
+    | '/api/public/app/referral'
+    | '/api/public/app/subscription'
   id:
     | '__root__'
     | '/'
@@ -121,6 +144,8 @@ export interface FileRouteTypes {
     | '/api/public/app/generation'
     | '/api/public/app/me'
     | '/api/public/app/purchase'
+    | '/api/public/app/referral'
+    | '/api/public/app/subscription'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -132,6 +157,8 @@ export interface RootRouteChildren {
   ApiPublicAppGenerationRoute: typeof ApiPublicAppGenerationRoute
   ApiPublicAppMeRoute: typeof ApiPublicAppMeRoute
   ApiPublicAppPurchaseRoute: typeof ApiPublicAppPurchaseRoute
+  ApiPublicAppReferralRoute: typeof ApiPublicAppReferralRoute
+  ApiPublicAppSubscriptionRoute: typeof ApiPublicAppSubscriptionRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -192,6 +219,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAppPurchaseRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/app/referral': {
+      id: '/api/public/app/referral'
+      path: '/api/public/app/referral'
+      fullPath: '/api/public/app/referral'
+      preLoaderRoute: typeof ApiPublicAppReferralRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/app/subscription': {
+      id: '/api/public/app/subscription'
+      path: '/api/public/app/subscription'
+      fullPath: '/api/public/app/subscription'
+      preLoaderRoute: typeof ApiPublicAppSubscriptionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -204,6 +245,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAppGenerationRoute: ApiPublicAppGenerationRoute,
   ApiPublicAppMeRoute: ApiPublicAppMeRoute,
   ApiPublicAppPurchaseRoute: ApiPublicAppPurchaseRoute,
+  ApiPublicAppReferralRoute: ApiPublicAppReferralRoute,
+  ApiPublicAppSubscriptionRoute: ApiPublicAppSubscriptionRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

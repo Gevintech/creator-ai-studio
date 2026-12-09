@@ -17,3 +17,8 @@
 - [x] Chat via fal.ai any-llm (1 credit) + daily Go Premium popup
 - [x] Requested API publication at the mobile app's production server address
 - [x] Connect live AI image/video generation (fal.ai)
+- [x] v1.1: photo edit, photo-to-video, AI effects, prompt enhancer, daily credits
+- [x] v1.2: music (songs + instrumentals, AI lyrics), voice-over, talking photo, HD upscale, background removal, multi-image, templates, Google sign-in, Pro subscriptions, invite codes, daily streak, watermark for free users, content filter + report button, real save/share
+- [ ] Create `pro_weekly` / `pro_yearly` subscriptions in Play Console; enable Google sign-in + SHA-1 in Firebase (needs user)
+- [ ] Translations (Hindi, Spanish, Portuguese, Indonesian)
+
