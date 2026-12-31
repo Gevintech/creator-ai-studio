@@ -90,6 +90,22 @@ if 'android.intent.action.SENDTO' not in manifest:
 manifest_path.write_text(manifest)
 print("Manifest patched")
 
+# ---------- R8 keep rules ----------
+# WorkManager (pulled in by Google Mobile Ads and Firebase) creates its Room database
+# by reflection. Without these rules R8 removes WorkDatabase_Impl and the app crashes
+# at launch: "Failed to create an instance of androidx.work.impl.WorkDatabase".
+# Flutter's Gradle plugin adds android/app/proguard-rules.pro to release builds.
+(android / "app" / "proguard-rules.pro").write_text(
+    "-keep class * extends androidx.room.RoomDatabase { *; }\n"
+    "-keep class androidx.work.impl.WorkDatabase_Impl { *; }\n"
+    "-keep class androidx.work.** { *; }\n"
+    "-keep class androidx.room.** { *; }\n"
+    "-keep class androidx.startup.** { *; }\n"
+    "-dontwarn androidx.work.**\n"
+    "-dontwarn androidx.room.**\n"
+)
+print("proguard-rules.pro written")
+
 # google_mobile_ads 9 needs Android 7.0 (API 24) or newer.
 MIN_SDK = 24
 # ---------- app/build.gradle(.kts) ----------

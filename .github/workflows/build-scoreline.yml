@@ -99,9 +99,42 @@ jobs:
             scoreline/build/app/outputs/flutter-apk/app-release.apk
             scoreline/build/app/outputs/bundle/release/app-release.aab
 
+  # Opens the new APK on an Android emulator; a build that crashes is never sent to Google Play.
+  launch-test:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download this build's APK
+        run: gh release download "scoreline-${{ github.run_number }}" --repo "$GITHUB_REPOSITORY" --pattern app-release.apk --dir .
+      - name: Open the app on an emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: STRICT=1 bash .github/scripts/crash_test.sh
+      - name: Upload logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logcat-${{ github.run_number }}
+          path: logcat*.txt
+
   # Sends each new build to Google Play (track and rollout in play-store/scoreline/publish.json).
   play:
-    needs: build
+    needs: [build, launch-test]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
