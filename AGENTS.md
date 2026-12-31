@@ -10,6 +10,9 @@
 <!-- LOVABLE:END -->
 
 ## Project rules
+- ScoreLine (`scoreline/`, Floodlight dark/lime design) replaces Creator Ai on Google Play with the same package `com.creatorai.pro` and the same upload key; it builds in `.github/workflows/build-scoreline.yml` with version code = run number + 2000. `creator_ai/` stays for reference and only builds when it changes. Why: user chose to replace the listing with a football live-scores app.
+- Football data comes from API-Football via server routes `src/routes/api/public/football/*` (`src/lib/football.server.ts`), key in the `API_FOOTBALL_KEY` secret, responses cached in memory and the edge cache so all phones share one upstream call; never scrape unofficial sources (e.g. SofaScore). Why: licensed data, small API quota.
+- ScoreLine has no account: followed teams, reminders and settings stay on the phone (`AppState`); ads are AdMob with Google's UMP consent, banners between sections and a full-screen ad at most every 4th match opened, 3+ minutes apart. AdMob ids live in `lib/config.dart` and `tool/patch_android.py`. Why: ad-funded app that stays within Play ad policy.
 - The product is the Flutter app in `creator_ai/`; the root web template only hosts the app's server API routes (no web UI). Why: user ships a native Android app to Play Store.
 - Android platform files are generated in CI (`flutter create` + `creator_ai/tool/patch_android.py`), not committed. Why: keeps Gradle/AGP versions matched to the CI Flutter version.
 - State lives in a single `AppState` ChangeNotifier exposed via `AppScope` and persisted with shared_preferences. Why: on-device storage only, no extra state packages.

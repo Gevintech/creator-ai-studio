@@ -1,8 +1,15 @@
 name: Build Creator Ai (Android)
 
+# Creator Ai is being replaced by ScoreLine (build-scoreline.yml), which uses the same package.
+# This only runs when the old app changes, so its builds don't get mixed up with ScoreLine's.
 on:
   push:
+    paths:
+      - "creator_ai/**"
+      - ".github/workflows/build-android.yml"
   pull_request:
+    paths:
+      - "creator_ai/**"
   workflow_dispatch:
 
 jobs:

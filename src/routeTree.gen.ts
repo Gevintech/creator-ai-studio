@@ -19,6 +19,10 @@ import { Route as ApiPublicAppMeRouteImport } from './routes/api/public/app/me'
 import { Route as ApiPublicAppPurchaseRouteImport } from './routes/api/public/app/purchase'
 import { Route as ApiPublicAppReferralRouteImport } from './routes/api/public/app/referral'
 import { Route as ApiPublicAppSubscriptionRouteImport } from './routes/api/public/app/subscription'
+import { Route as ApiPublicFootballLeagueRouteImport } from './routes/api/public/football/league'
+import { Route as ApiPublicFootballMatchRouteImport } from './routes/api/public/football/match'
+import { Route as ApiPublicFootballMatchesRouteImport } from './routes/api/public/football/matches'
+import { Route as ApiPublicFootballStandingsRouteImport } from './routes/api/public/football/standings'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -71,6 +75,28 @@ const ApiPublicAppSubscriptionRoute =
     path: '/api/public/app/subscription',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicFootballLeagueRoute = ApiPublicFootballLeagueRouteImport.update({
+  id: '/api/public/football/league',
+  path: '/api/public/football/league',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicFootballMatchRoute = ApiPublicFootballMatchRouteImport.update({
+  id: '/api/public/football/match',
+  path: '/api/public/football/match',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicFootballMatchesRoute =
+  ApiPublicFootballMatchesRouteImport.update({
+    id: '/api/public/football/matches',
+    path: '/api/public/football/matches',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicFootballStandingsRoute =
+  ApiPublicFootballStandingsRouteImport.update({
+    id: '/api/public/football/standings',
+    path: '/api/public/football/standings',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -83,6 +109,10 @@ export interface FileRoutesByFullPath {
   '/api/public/app/purchase': typeof ApiPublicAppPurchaseRoute
   '/api/public/app/referral': typeof ApiPublicAppReferralRoute
   '/api/public/app/subscription': typeof ApiPublicAppSubscriptionRoute
+  '/api/public/football/league': typeof ApiPublicFootballLeagueRoute
+  '/api/public/football/match': typeof ApiPublicFootballMatchRoute
+  '/api/public/football/matches': typeof ApiPublicFootballMatchesRoute
+  '/api/public/football/standings': typeof ApiPublicFootballStandingsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -95,6 +125,10 @@ export interface FileRoutesByTo {
   '/api/public/app/purchase': typeof ApiPublicAppPurchaseRoute
   '/api/public/app/referral': typeof ApiPublicAppReferralRoute
   '/api/public/app/subscription': typeof ApiPublicAppSubscriptionRoute
+  '/api/public/football/league': typeof ApiPublicFootballLeagueRoute
+  '/api/public/football/match': typeof ApiPublicFootballMatchRoute
+  '/api/public/football/matches': typeof ApiPublicFootballMatchesRoute
+  '/api/public/football/standings': typeof ApiPublicFootballStandingsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -108,6 +142,10 @@ export interface FileRoutesById {
   '/api/public/app/purchase': typeof ApiPublicAppPurchaseRoute
   '/api/public/app/referral': typeof ApiPublicAppReferralRoute
   '/api/public/app/subscription': typeof ApiPublicAppSubscriptionRoute
+  '/api/public/football/league': typeof ApiPublicFootballLeagueRoute
+  '/api/public/football/match': typeof ApiPublicFootballMatchRoute
+  '/api/public/football/matches': typeof ApiPublicFootballMatchesRoute
+  '/api/public/football/standings': typeof ApiPublicFootballStandingsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -122,6 +160,10 @@ export interface FileRouteTypes {
     | '/api/public/app/purchase'
     | '/api/public/app/referral'
     | '/api/public/app/subscription'
+    | '/api/public/football/league'
+    | '/api/public/football/match'
+    | '/api/public/football/matches'
+    | '/api/public/football/standings'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -134,6 +176,10 @@ export interface FileRouteTypes {
     | '/api/public/app/purchase'
     | '/api/public/app/referral'
     | '/api/public/app/subscription'
+    | '/api/public/football/league'
+    | '/api/public/football/match'
+    | '/api/public/football/matches'
+    | '/api/public/football/standings'
   id:
     | '__root__'
     | '/'
@@ -146,6 +192,10 @@ export interface FileRouteTypes {
     | '/api/public/app/purchase'
     | '/api/public/app/referral'
     | '/api/public/app/subscription'
+    | '/api/public/football/league'
+    | '/api/public/football/match'
+    | '/api/public/football/matches'
+    | '/api/public/football/standings'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -159,6 +209,10 @@ export interface RootRouteChildren {
   ApiPublicAppPurchaseRoute: typeof ApiPublicAppPurchaseRoute
   ApiPublicAppReferralRoute: typeof ApiPublicAppReferralRoute
   ApiPublicAppSubscriptionRoute: typeof ApiPublicAppSubscriptionRoute
+  ApiPublicFootballLeagueRoute: typeof ApiPublicFootballLeagueRoute
+  ApiPublicFootballMatchRoute: typeof ApiPublicFootballMatchRoute
+  ApiPublicFootballMatchesRoute: typeof ApiPublicFootballMatchesRoute
+  ApiPublicFootballStandingsRoute: typeof ApiPublicFootballStandingsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -233,6 +287,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicAppSubscriptionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/football/league': {
+      id: '/api/public/football/league'
+      path: '/api/public/football/league'
+      fullPath: '/api/public/football/league'
+      preLoaderRoute: typeof ApiPublicFootballLeagueRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/football/match': {
+      id: '/api/public/football/match'
+      path: '/api/public/football/match'
+      fullPath: '/api/public/football/match'
+      preLoaderRoute: typeof ApiPublicFootballMatchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/football/matches': {
+      id: '/api/public/football/matches'
+      path: '/api/public/football/matches'
+      fullPath: '/api/public/football/matches'
+      preLoaderRoute: typeof ApiPublicFootballMatchesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/football/standings': {
+      id: '/api/public/football/standings'
+      path: '/api/public/football/standings'
+      fullPath: '/api/public/football/standings'
+      preLoaderRoute: typeof ApiPublicFootballStandingsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -247,6 +329,10 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAppPurchaseRoute: ApiPublicAppPurchaseRoute,
   ApiPublicAppReferralRoute: ApiPublicAppReferralRoute,
   ApiPublicAppSubscriptionRoute: ApiPublicAppSubscriptionRoute,
+  ApiPublicFootballLeagueRoute: ApiPublicFootballLeagueRoute,
+  ApiPublicFootballMatchRoute: ApiPublicFootballMatchRoute,
+  ApiPublicFootballMatchesRoute: ApiPublicFootballMatchesRoute,
+  ApiPublicFootballStandingsRoute: ApiPublicFootballStandingsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

@@ -1,0 +1,91 @@
+name: Build ScoreLine (Android)
+
+# ScoreLine replaces Creator Ai on Google Play: same package (com.creatorai.pro) and the
+# same upload key. Version codes start at 2001 so they are above every Creator Ai upload.
+on:
+  push:
+    paths:
+      - "scoreline/**"
+      - ".github/workflows/build-scoreline.yml"
+  pull_request:
+    paths:
+      - "scoreline/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: scoreline
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files
+        run: |
+          if [ ! -d android ]; then
+            flutter create --org com.scoreline --project-name scoreline --platforms android .
+          fi
+          python3 tool/patch_android.py
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Generate app icons
+        run: dart run flutter_launcher_icons
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Test
+        run: flutter test
+
+      - name: Set up release signing (same upload key as Creator Ai)
+        run: |
+          PASS='(Popular_7)'
+          KEY=../creator_ai/signing/upload-keystore.jks
+          if keytool -list -keystore "$KEY" -storepass "$PASS" -alias upload >/dev/null 2>&1; then
+            cp "$KEY" android/app/upload-keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n' "$PASS" "$PASS" > android/key.properties
+            echo "Release signing enabled"
+          else
+            echo "::error::Release signing failed; refusing to publish a debug-signed production build"
+            exit 1
+          fi
+
+      - name: Set production version code
+        run: echo "PRODUCTION_BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 2000))" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: flutter build apk --release --build-number=$PRODUCTION_BUILD_NUMBER
+
+      - name: Build App Bundle (for Play Store)
+        run: flutter build appbundle --release --build-number=$PRODUCTION_BUILD_NUMBER
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: scoreline-${{ github.run_number }}
+          name: ScoreLine 2.0.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
+          body: Signed release build of ScoreLine (package com.creatorai.pro). Upload app-release.aab to Play Console; app-release.apk is for direct install testing.
+          files: |
+            scoreline/build/app/outputs/flutter-apk/app-release.apk
+            scoreline/build/app/outputs/bundle/release/app-release.aab
