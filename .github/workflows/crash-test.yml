@@ -1,0 +1,44 @@
+name: ScoreMate crash test (emulator)
+
+# Installs the newest ScoreMate release APK on an Android emulator, opens it,
+# taps around and prints any crash from logcat. Runs when this file or the
+# test script changes.
+on:
+  push:
+    paths:
+      - .github/workflows/crash-test.yml
+      - .github/scripts/crash_test.sh
+
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Download the newest APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=50" --jq '[.[].tag_name | select(startswith("scoreline-")) | ltrimstr("scoreline-") | tonumber] | max | "scoreline-\(.)"')
+          echo "Testing $tag"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern app-release.apk --dir .
+      - name: Run on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          disable-animations: true
+          script: bash .github/scripts/crash_test.sh
+      - name: Upload logcat
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: logcat
+          path: logcat*.txt
