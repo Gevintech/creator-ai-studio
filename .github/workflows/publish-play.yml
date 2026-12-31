@@ -63,18 +63,19 @@ jobs:
             echo "ScoreMate build still running…"; sleep 30
           done
 
-      - name: Download the newest ScoreMate bundle
-        if: steps.key.outputs.ok == 'true'
-        run: |
-          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,createdAt \
-            --jq '[.[] | select(.tagName | startswith("scoreline-"))] | sort_by(.createdAt) | last | .tagName')
-          echo "Newest build: $tag"
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern app-release.aab --dir build
-
-      - name: Upload build, store text and graphics
-        if: steps.key.outputs.ok == 'true'
-        run: python3 play-store/publish.py --aab build/app-release.aab --listing
-
       - name: ScoreMate Premium subscription (remove ads)
         if: steps.key.outputs.ok == 'true'
         run: python3 play-store/publish.py --premium
+
+      - name: Download the newest ScoreMate bundle
+        if: steps.key.outputs.ok == 'true' && always()
+        run: |
+          # Highest build number among scoreline-N releases (not the newest date: old releases can be edited).
+          n=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '[.[].tag_name | select(test("^scoreline-[0-9]+$")) | ltrimstr("scoreline-") | tonumber] | max')
+          echo "Newest build: scoreline-$n"
+          gh release download "scoreline-$n" --repo "$GITHUB_REPOSITORY" --pattern app-release.aab --dir build
+
+      - name: Upload build, store text and graphics
+        if: steps.key.outputs.ok == 'true' && always()
+        run: python3 play-store/publish.py --aab build/app-release.aab --listing
