@@ -105,7 +105,7 @@ Data types (all collected by the Google AdMob SDK, **collected and shared**, **n
 | Financial info | Purchase history | App functionality (Google Play Billing checks whether Premium is active – collected, not shared) |
 | Device or other IDs | Device or other IDs | Advertising or marketing; Fraud prevention; **App functionality** (Firebase Cloud Messaging push token for alerts – collected, not shared) |
 
-Untick everything Creator Ai declared that ScoreMate does not collect: **Personal info (name, email, user IDs), Photos, Audio, Financial info.**
+Untick everything Creator Ai declared that ScoreMate does not collect: **Personal info (name, email, user IDs), Photos and videos, Audio, and every Financial info type except Purchase history.**
 
 ## Monetization – required before rollout
 - **ScoreMate Premium** (`scoremate_premium`, removes ads) is created automatically: base plans `monthly` ($1.99) and `yearly` ($9.99) with local prices in every country, and offer `freetrial` (7 days free on yearly, new subscribers only). Change prices in Monetize → Subscriptions.
