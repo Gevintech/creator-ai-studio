@@ -104,6 +104,9 @@ class RemoteSettings {
 
   // Ads
   final bool adsEnabled;
+
+  /// Offer ScoreMate Premium (subscription that removes ads). Existing subscribers keep it either way.
+  final bool premiumEnabled;
   final bool bannersEnabled;
   final bool interstitialEnabled;
   final int interstitialEvery;
@@ -136,6 +139,7 @@ class RemoteSettings {
     this.playersEnabled = true,
     this.alertsEnabled = true,
     this.adsEnabled = true,
+    this.premiumEnabled = true,
     this.bannersEnabled = true,
     this.interstitialEnabled = true,
     this.interstitialEvery = 4,
@@ -181,6 +185,7 @@ class RemoteSettings {
       playersEnabled: _b(j['playersEnabled'], d.playersEnabled),
       alertsEnabled: _b(j['alertsEnabled'], d.alertsEnabled),
       adsEnabled: _b(j['adsEnabled'], d.adsEnabled),
+      premiumEnabled: _b(j['premiumEnabled'], d.premiumEnabled),
       bannersEnabled: _b(j['bannersEnabled'], d.bannersEnabled),
       interstitialEnabled: _b(j['interstitialEnabled'], d.interstitialEnabled),
       interstitialEvery: _i(j['interstitialEvery'], d.interstitialEvery).clamp(2, 50),
@@ -211,6 +216,7 @@ class RemoteSettings {
         'playersEnabled': playersEnabled,
         'alertsEnabled': alertsEnabled,
         'adsEnabled': adsEnabled,
+        'premiumEnabled': premiumEnabled,
         'bannersEnabled': bannersEnabled,
         'interstitialEnabled': interstitialEnabled,
         'interstitialEvery': interstitialEvery,

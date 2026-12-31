@@ -1,0 +1,80 @@
+name: Publish ScoreMate to Google Play
+
+# Uploads the newest ScoreMate build, the store listing (text, icon, feature graphic,
+# screenshots) and the ScoreMate Premium subscription to Google Play.
+# Needs the repository secret PLAY_SERVICE_ACCOUNT_JSON (Play Console API user's JSON key).
+# Settings (track, rollout, prices): play-store/scoreline/publish.json.
+on:
+  push:
+    paths:
+      - "play-store/**"
+      - ".github/workflows/publish-play.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: google-play
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    env:
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Check the Play API key
+        id: key
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::warning::Add the repository secret PLAY_SERVICE_ACCOUNT_JSON (Settings → Secrets and variables → Actions), then re-run this workflow. Nothing was published."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.key.outputs.ok == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Google API client
+        if: steps.key.outputs.ok == 'true'
+        run: pip install --quiet google-auth requests
+
+      - name: Wait for a ScoreMate build of this commit
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          # If this push also changed the app, let its build finish so the newest bundle is uploaded.
+          for i in $(seq 1 60); do
+            busy=0
+            for run in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-scoreline.yml/runs?head_sha=$GITHUB_SHA" --jq '.workflow_runs[].id'); do
+              n=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs" --jq '[.jobs[] | select(.name == "build" and .status != "completed")] | length')
+              busy=$((busy + n))
+            done
+            [ "$busy" = 0 ] && break
+            echo "ScoreMate build still running…"; sleep 30
+          done
+
+      - name: Download the newest ScoreMate bundle
+        if: steps.key.outputs.ok == 'true'
+        run: |
+          tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 50 --json tagName,createdAt \
+            --jq '[.[] | select(.tagName | startswith("scoreline-"))] | sort_by(.createdAt) | last | .tagName')
+          echo "Newest build: $tag"
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern app-release.aab --dir build
+
+      - name: Upload build, store text and graphics
+        if: steps.key.outputs.ok == 'true'
+        run: python3 play-store/publish.py --aab build/app-release.aab --listing
+
+      - name: ScoreMate Premium subscription (remove ads)
+        if: steps.key.outputs.ok == 'true'
+        run: python3 play-store/publish.py --premium

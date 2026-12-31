@@ -39,6 +39,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
         if (mounted) openGameById(context, id);
       });
       s.startPush();
+      s.startBilling();
     });
   }
 

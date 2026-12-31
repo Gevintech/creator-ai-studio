@@ -8,6 +8,8 @@ import 'package:scoreline/main.dart';
 import 'package:scoreline/screens/more_screen.dart';
 import 'package:scoreline/screens/shell.dart';
 import 'package:scoreline/services/ads.dart';
+import 'package:scoreline/services/billing.dart';
+import 'package:scoreline/screens/premium_screen.dart';
 import 'package:scoreline/services/football_api.dart';
 import 'package:scoreline/services/push.dart';
 import 'package:scoreline/services/remote.dart';
@@ -23,21 +25,22 @@ import 'helpers.dart';
 http.Client remoteClient(Map<String, dynamic>? config) =>
     MockClient((_) async => http.Response(jsonEncode(config), 200));
 
-AppState makeState(FakeFeed feed, {Map<String, dynamic>? config, NoPush? push}) => AppState(
+AppState makeState(FakeFeed feed, {Map<String, dynamic>? config, NoPush? push, Billing? billing}) => AppState(
       scores: ScoresController(client: feed.client),
       remote: Remote(client: remoteClient(config)),
       push: push ?? NoPush(),
       api: FootballApi(client: feed.client),
+      billing: billing,
     );
 
 Future<AppState> pump(WidgetTester t, FakeFeed feed,
-    {Map<String, dynamic>? config, Widget home = const Shell(), Map<String, Object> prefs = const {}, NoPush? push}) async {
+    {Map<String, dynamic>? config, Widget home = const Shell(), Map<String, Object> prefs = const {}, NoPush? push, Billing? billing}) async {
   Ads.enabled = false;
   t.view.physicalSize = const Size(1080, 2340);
   t.view.devicePixelRatio = 3; // a 360 dp wide phone, to catch overflow
   addTearDown(t.view.reset);
   SharedPreferences.setMockInitialValues(prefs);
-  final s = makeState(feed, config: config, push: push);
+  final s = makeState(feed, config: config, push: push, billing: billing);
   await t.runAsync(() => s.load());
   if (config != null) await t.runAsync(() => s.remote.refresh(force: true));
   await t.pumpWidget(AppScope(notifier: s, child: MaterialApp(theme: buildTheme(), home: home)));
@@ -349,5 +352,57 @@ void main() {
     expect(C.light, isTrue);
     s.setPlatformBrightness(Brightness.dark);
     expect(C.light, isFalse);
+  });
+
+  group('Premium', () {
+    final plans = [
+      const PremiumPlan(basePlan: Premium.yearly, price: r'$9.99', perMonth: r'USD 0.83', trialDays: 7, priceMicros: 9990000, currency: 'USD'),
+      const PremiumPlan(basePlan: Premium.monthly, price: r'$1.99', priceMicros: 1990000, currency: 'USD'),
+    ];
+
+    testWidgets('paywall offers the yearly trial and buying removes ads', (t) async {
+      Ads.premium = false;
+      final billing = NoBilling(available: true, plans: plans);
+      final s = await pump(t, sampleFeed(), billing: billing, home: const PremiumScreen());
+      await t.runAsync(() => s.startBilling());
+      await settle(t);
+      await t.dragUntilVisible(find.text('Restore purchase'), find.byType(ListView), const Offset(0, -300));
+      await settle(t);
+      expect(find.text('Start 7-day free trial'), findsOneWidget);
+      expect(find.text('Save 58%'), findsOneWidget);
+      expect(find.textContaining(r'then $9.99 per year'), findsOneWidget);
+      await t.tap(find.text('Monthly'));
+      await settle(t);
+      expect(find.text('Subscribe'), findsOneWidget);
+      await t.tap(find.text('Subscribe'));
+      await settle(t);
+      expect(billing.bought, ['monthly']);
+      expect(s.premium, isTrue);
+      expect(Ads.premium, isTrue);
+      expect(find.text("You're Premium. Thanks for supporting ScoreMate!"), findsOneWidget);
+      await t.pump(const Duration(seconds: 9));
+    });
+
+    testWidgets('an ended subscription brings ads back', (t) async {
+      final s = await pump(t, sampleFeed(), billing: NoBilling(available: true, active: false), prefs: {'premium': true});
+      // The shell re-checks Google Play on launch: the cached Premium flag is cleared.
+      await t.runAsync(() => s.refreshPremium());
+      expect(s.premium, isFalse);
+      expect(Ads.premium, isFalse);
+    });
+
+    testWidgets('More shows Remove ads unless the admin turned Premium off', (t) async {
+      await pump(t, sampleFeed(), home: const Shell());
+      await t.tap(find.text('More'));
+      await settle(t);
+      expect(find.text('Remove ads'), findsOneWidget);
+    });
+
+    testWidgets('premium switch off hides the offer', (t) async {
+      await pump(t, sampleFeed(), config: {'premiumEnabled': false});
+      await t.tap(find.text('More'));
+      await settle(t);
+      expect(find.text('Remove ads'), findsNothing);
+    });
   });
 }

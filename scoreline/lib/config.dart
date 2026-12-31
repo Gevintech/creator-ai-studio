@@ -2,7 +2,7 @@
 /// remote_settings.dart and edited from the ScoreMate Admin app.
 class AppConfig {
   static const appName = 'ScoreMate';
-  static const version = '3.0.0';
+  static const version = '3.1.0';
 
   /// Set by CI (--dart-define=BUILD_NUMBER=...). 0 in local runs and tests.
   static const buildNumber = int.fromEnvironment('BUILD_NUMBER');

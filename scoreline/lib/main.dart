@@ -4,13 +4,14 @@ import 'package:flutter/services.dart';
 import 'config.dart';
 import 'screens/shell.dart';
 import 'services/ads.dart';
+import 'services/billing_play.dart';
 import 'services/push_firebase.dart';
 import 'state.dart';
 import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  final state = AppState(push: FirebasePush());
+  final state = AppState(push: FirebasePush(), billing: PlayBilling());
   await state.load();
   runApp(ScoreMateApp(state: state));
   // Consent form and ad SDK start after the first frame so launch stays fast.

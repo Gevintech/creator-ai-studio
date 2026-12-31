@@ -50,6 +50,10 @@ ScoreMate is your football mate for every match: fast live scores, instant goal 
 
 ScoreMate is free and supported by ads.
 
+👑 SCOREMATE PREMIUM
+• Remove every ad with an optional subscription – monthly or yearly
+• Try the yearly plan free for 7 days; cancel any time in Google Play
+
 ScoreMate is an independent app and is not affiliated with, endorsed by or connected to any league, club or federation. All team and competition names belong to their respective owners.
 ```
 
@@ -64,7 +68,7 @@ Screenshots use made-up clubs, players and headlines so they are safe to publish
 
 **Release notes** (What's new)
 ```
-ScoreMate is now ScoreMate! Goal alerts for your teams (even when the app is closed), full match centre with line-ups, stats and commentary, league tables, team pages, top players and football news.
+ScoreLine is now ScoreMate! Goal alerts for your teams (even when the app is closed), full match centre with line-ups, stats and commentary, league tables, team pages, top players and football news. New: ScoreMate Premium removes all ads, with a 7-day free trial on the yearly plan.
 ```
 
 ## Store settings
@@ -72,14 +76,14 @@ ScoreMate is now ScoreMate! Goal alerts for your teams (even when the app is clo
 - **Tags:** Football, Sports news, Live scores
 - **Contact email:** Gevintechsolutions@gmail.com
 - **Website:** (optional) leave blank
-- **Privacy policy URL:** `https://genai-creative-suite.lovable.app/api/public/scoreline/privacy`
+- **Privacy policy URL:** `https://genai-creative-suite.lovable.app/api/public/scoremate/privacy`
   (goes live after you press Publish/Update in Lovable; also paste it into the admin app → Info & links → Privacy policy URL)
 
 ## App content (Policy → App content)
 - **Privacy policy:** URL above.
 - **Ads:** Yes, my app contains ads.
 - **App access:** All functionality is available without special access (no login).
-- **Content rating:** redo the questionnaire. Category “All other app types” → no violence, no user-generated content, no sharing of location, no purchases, no gambling (ScoreMate shows no betting odds). Expect Everyone / PEGI 3.
+- **Content rating:** redo the questionnaire. Category “All other app types” → no violence, no user-generated content, no sharing of location, digital purchases: yes (Premium subscription), no gambling (ScoreMate shows no betting odds). Expect Everyone / PEGI 3.
 - **Target audience:** 13–15, 16–17, 18+ (do NOT pick under-13; ads would then need Families rules).
 - **News app:** No (football headlines are a small extra, not the app's main purpose).
 - **Data safety:** see below.
@@ -98,12 +102,14 @@ Data types (all collected by the Google AdMob SDK, **collected and shared**, **n
 | Location | Approximate location | Advertising or marketing; Fraud prevention, security |
 | App activity | App interactions | Advertising or marketing; Analytics |
 | App info and performance | Crash logs, Diagnostics | Analytics; Fraud prevention |
+| Financial info | Purchase history | App functionality (Google Play Billing checks whether Premium is active – collected, not shared) |
 | Device or other IDs | Device or other IDs | Advertising or marketing; Fraud prevention; **App functionality** (Firebase Cloud Messaging push token for alerts – collected, not shared) |
 
-Untick everything Creator Ai declared that ScoreMate does not collect: **Personal info (name, email, user IDs), Photos, Audio, Purchase history, Financial info.**
+Untick everything Creator Ai declared that ScoreMate does not collect: **Personal info (name, email, user IDs), Photos, Audio, Financial info.**
 
 ## Monetization – required before rollout
-- **Subscriptions `pro_weekly` / `pro_yearly`:** ScoreMate has no purchases. Deactivate them in Monetize → Subscriptions, and cancel/refund any active Creator Ai subscribers (Order management) so nobody keeps paying for features that no longer exist.
+- **ScoreMate Premium** (`scoremate_premium`, removes ads) is created automatically: base plans `monthly` ($1.99) and `yearly` ($9.99) with local prices in every country, and offer `freetrial` (7 days free on yearly, new subscribers only). Change prices in Monetize → Subscriptions.
+- **Old Creator Ai subscriptions `pro_weekly` / `pro_yearly`:** deactivate their base plans in Monetize → Subscriptions, and cancel/refund any active Creator Ai subscribers (Order management) so nobody keeps paying for features that no longer exist.
 - **In-app products (credit packs):** deactivate.
 - **AdMob:** create (or use) the ScoreMate app in AdMob, then send me the **app id** (`ca-app-pub-…~…`) to build into the app, and put the **banner** and **interstitial** unit ids into the admin app → Ads. The current build uses Google's test ids, which earn nothing.
 - In AdMob, link the app to the Play listing and set up the GDPR/UMP consent message (Privacy & messaging) – the app already shows it.

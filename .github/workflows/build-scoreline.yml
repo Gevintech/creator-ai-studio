@@ -58,9 +58,18 @@ jobs:
         run: flutter test
 
       - name: Set up release signing (same upload key as Creator Ai)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
-          PASS='(Popular_7)'
-          KEY=../creator_ai/signing/upload-keystore.jks
+          # The upload key comes from the secrets ANDROID_KEYSTORE_BASE64 / ANDROID_KEYSTORE_PASSWORD
+          # when they are set, otherwise from the copy in creator_ai/signing (alias "upload").
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > /tmp/upload-keystore.jks
+            KEY=/tmp/upload-keystore.jks; PASS="$KEYSTORE_PASSWORD"
+          else
+            KEY=../creator_ai/signing/upload-keystore.jks; PASS='(Popular_7)'
+          fi
           if keytool -list -keystore "$KEY" -storepass "$PASS" -alias upload >/dev/null 2>&1; then
             cp "$KEY" android/app/upload-keystore.jks
             printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n' "$PASS" "$PASS" > android/key.properties
@@ -84,8 +93,52 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: scoreline-${{ github.run_number }}
-          name: ScoreMate 3.0.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
+          name: ScoreMate 3.1.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
           body: Signed release build of ScoreMate (package com.creatorai.pro). Upload app-release.aab to Play Console; app-release.apk is for direct install testing.
           files: |
             scoreline/build/app/outputs/flutter-apk/app-release.apk
             scoreline/build/app/outputs/bundle/release/app-release.aab
+
+  # Sends each new build to Google Play (track and rollout in play-store/scoreline/publish.json).
+  play:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    concurrency:
+      group: google-play
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Should this build go to Google Play?
+        id: go
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "::warning::PLAY_SERVICE_ACCOUNT_JSON secret not set; upload app-release.aab to Play Console by hand."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          elif [ "$(python3 -c 'import json;print(json.load(open("play-store/scoreline/publish.json")).get("autoUploadBuilds", False))')" != "True" ]; then
+            echo "autoUploadBuilds is off in publish.json"
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Set up Python
+        if: steps.go.outputs.ok == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Upload to Google Play
+        if: steps.go.outputs.ok == 'true'
+        run: |
+          pip install --quiet google-auth requests
+          gh release download "scoreline-${{ github.run_number }}" --repo "$GITHUB_REPOSITORY" --pattern app-release.aab --dir build
+          python3 play-store/publish.py --aab build/app-release.aab

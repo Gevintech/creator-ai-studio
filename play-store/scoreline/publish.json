@@ -1,0 +1,12 @@
+{
+  "package": "com.creatorai.pro",
+  "versionName": "3.1.0",
+  "track": "production",
+  "rollout": 1.0,
+  "autoUploadBuilds": true,
+  "premium": {
+    "monthlyUsd": 1.99,
+    "yearlyUsd": 9.99,
+    "trialDays": 7
+  }
+}

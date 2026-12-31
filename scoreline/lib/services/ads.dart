@@ -15,11 +15,16 @@ class Ads {
   static DateTime _lastShown = DateTime.fromMillisecondsSinceEpoch(0);
   static final privacyOptionsRequired = ValueNotifier<bool>(false);
 
+  /// ScoreMate Premium subscribers see no ads and no consent form.
+  static bool premium = false;
+  static bool _initCalled = false;
+
   /// Admin settings (on/off, frequency, ad unit ids). Updated by the app when they load.
   static RemoteSettings settings = RemoteSettings.defaults;
 
   static Future<void> init() async {
-    if (!enabled) return;
+    if (!enabled || premium || _initCalled) return;
+    _initCalled = true;
     try {
       ConsentInformation.instance.requestConsentInfoUpdate(
         ConsentRequestParameters(),
@@ -75,7 +80,7 @@ class Ads {
 
   /// Called when a match is opened: shows a full-screen ad only occasionally.
   static void onMatchOpened() {
-    if (!enabled || !_started || !settings.adsEnabled || !settings.interstitialEnabled) return;
+    if (!enabled || premium || !_started || !settings.adsEnabled || !settings.interstitialEnabled) return;
     _opens++;
     final ad = _interstitial;
     if (ad == null) return;
@@ -96,7 +101,7 @@ class Ads {
     ad.show();
   }
 
-  static bool get bannersOn => enabled && _started && settings.adsEnabled && settings.bannersEnabled;
+  static bool get bannersOn => enabled && !premium && _started && settings.adsEnabled && settings.bannersEnabled;
 }
 
 /// A 320x50 banner placed between list sections. Takes no space until an ad loads.
@@ -134,7 +139,7 @@ class _BannerSlotState extends State<BannerSlot> {
   @override
   Widget build(BuildContext context) {
     final ad = _ad;
-    if (ad == null || !_loaded) return const SizedBox.shrink();
+    if (ad == null || !_loaded || Ads.premium) return const SizedBox.shrink();
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       padding: const EdgeInsets.symmetric(vertical: 6),

@@ -8,6 +8,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'notifications_screen.dart';
+import 'premium_screen.dart';
 import 'shell.dart';
 
 class MoreScreen extends StatelessWidget {
@@ -50,6 +51,12 @@ class MoreScreen extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(20, 16, 20, 14),
           child: Text('More', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
         ),
+        if (s.premium || s.settings.premiumEnabled)
+          card([
+            tile(Icons.workspace_premium_rounded, s.premium ? 'ScoreMate Premium' : 'Remove ads',
+                sub: s.premium ? 'Active · no ads' : 'Go Premium · 7-day free trial on yearly',
+                onTap: () => openPremium(context)),
+          ]),
         if (s.settings.alertsEnabled)
           card([
             tile(Icons.notifications_rounded, 'Notifications',
@@ -132,11 +139,17 @@ class PrivacyScreen extends StatelessWidget {
     ),
     (
       'Ads',
-      'The app is free and shows ads from Google AdMob. AdMob may collect your device\'s advertising ID, IP address '
+      'The app is free and shows ads from Google AdMob (none for Premium subscribers). AdMob may collect your device\'s advertising ID, IP address '
           'and app usage to show ads, measure them and prevent fraud. Where the law requires it (for example in the '
           'EEA and UK) you are asked for consent first, and you can change it any time under More > Ad privacy choices. '
           'You can also reset or delete your advertising ID in your phone\'s Google settings. '
           'Google\'s policy: https://policies.google.com/technologies/ads'
+    ),
+    (
+      'Premium',
+      'ScoreMate Premium is bought through Google Play, which handles the payment. We never see your card or '
+          'payment details; the app only asks Google Play whether this Google account has an active subscription, '
+          'so ads can be switched off. Manage or cancel it in Google Play > Payments & subscriptions.'
     ),
     (
       'News',

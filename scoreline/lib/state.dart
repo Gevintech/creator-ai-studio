@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
 import 'remote_settings.dart';
 import 'services/ads.dart';
+import 'services/billing.dart';
 import 'services/football_api.dart';
 import 'services/push.dart';
 import 'services/remote.dart';
@@ -27,8 +28,9 @@ class FollowedTeam {
 /// their alert choices. Nothing leaves the phone except push topic subscriptions;
 /// there is no account.
 class AppState extends ChangeNotifier {
-  AppState({ScoresController? scores, Remote? remote, PushService? push, FootballApi? api})
+  AppState({ScoresController? scores, Remote? remote, PushService? push, FootballApi? api, Billing? billing})
       : scores = scores ?? ScoresController(),
+        billing = billing ?? NoBilling(),
         remote = remote ?? Remote(),
         push = push ?? NoPush(),
         api = api ?? FootballApi.instance {
@@ -40,6 +42,18 @@ class AppState extends ChangeNotifier {
   final Remote remote;
   final PushService push;
   final FootballApi api;
+  final Billing billing;
+
+  /// ScoreMate Premium (no ads). Cached so ads never flash for subscribers.
+  bool premium = false;
+  bool billingAvailable = false;
+  List<PremiumPlan> plans = const [];
+  bool loadingPlans = false;
+  StreamSubscription<BillingEvent>? _billingSub;
+
+  /// Purchase results for the paywall to show (purchased, pending, canceled, error).
+  final _billingEvents = StreamController<BillingEvent>.broadcast();
+  Stream<BillingEvent> get billingEvents => _billingEvents.stream;
 
   final Map<String, FollowedTeam> _teams = {};
   final Map<String, DateTime> _matchAlerts = {}; // match id -> when the bell was set
@@ -103,6 +117,8 @@ class AppState extends ChangeNotifier {
     _subscribed = (p.getStringList('push_topics') ?? const []).toSet();
     dismissedAnnouncement = p.getString('dismissed_announcement') ?? '';
     themeChoice = ThemeChoice.values.asNameMap()[p.getString('theme')] ?? ThemeChoice.system;
+    premium = p.getBool('premium') ?? false;
+    Ads.premium = premium;
     platformBrightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
     _applyTheme();
     await remote.loadCached();
@@ -119,6 +135,48 @@ class AppState extends ChangeNotifier {
     pushAllowed = await push.permitted;
     notifyListeners();
     syncTopics();
+  }
+
+  // ---------- premium ----------
+
+  /// Connects to Google Play and re-checks the subscription (it may have ended or been
+  /// bought on another phone with the same Google account).
+  Future<void> startBilling() async {
+    billingAvailable = await billing.init();
+    _billingSub ??= billing.events.listen((e) {
+      if (e == BillingEvent.purchased) _setPremium(true);
+      _billingEvents.add(e);
+    });
+    await refreshPremium();
+  }
+
+  /// Returns the new state, or null when Google Play couldn't be reached.
+  Future<bool?> refreshPremium() async {
+    final active = await billing.hasActive();
+    if (active != null) _setPremium(active);
+    return active;
+  }
+
+  Future<void> loadPlans() async {
+    if (loadingPlans) return;
+    loadingPlans = true;
+    notifyListeners();
+    if (!billingAvailable) billingAvailable = await billing.init();
+    plans = await billing.plans();
+    loadingPlans = false;
+    notifyListeners();
+  }
+
+  Future<void> buyPremium(PremiumPlan plan) => billing.buy(plan);
+
+  void _setPremium(bool v) {
+    if (v == premium) return;
+    premium = v;
+    Ads.premium = v;
+    _prefs?.setBool('premium', v);
+    // Subscription ended: ads (and the consent form) start again.
+    if (!v) Ads.init();
+    notifyListeners();
   }
 
   void _applySettings({bool initial = false}) {
@@ -315,6 +373,8 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _tapSub?.cancel();
+    _billingSub?.cancel();
+    _billingEvents.close();
     _openMatch.close();
     scores.dispose();
     super.dispose();

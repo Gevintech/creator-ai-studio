@@ -24,6 +24,7 @@ import { Route as ApiPublicFootballMatchRouteImport } from './routes/api/public/
 import { Route as ApiPublicFootballMatchesRouteImport } from './routes/api/public/football/matches'
 import { Route as ApiPublicFootballStandingsRouteImport } from './routes/api/public/football/standings'
 import { Route as ApiPublicScorelinePrivacyRouteImport } from './routes/api/public/scoreline/privacy'
+import { Route as ApiPublicScorematePrivacyRouteImport } from './routes/api/public/scoremate/privacy'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -104,6 +105,12 @@ const ApiPublicScorelinePrivacyRoute =
     path: '/api/public/scoreline/privacy',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicScorematePrivacyRoute =
+  ApiPublicScorematePrivacyRouteImport.update({
+    id: '/api/public/scoremate/privacy',
+    path: '/api/public/scoremate/privacy',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -121,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/api/public/football/matches': typeof ApiPublicFootballMatchesRoute
   '/api/public/football/standings': typeof ApiPublicFootballStandingsRoute
   '/api/public/scoreline/privacy': typeof ApiPublicScorelinePrivacyRoute
+  '/api/public/scoremate/privacy': typeof ApiPublicScorematePrivacyRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -138,6 +146,7 @@ export interface FileRoutesByTo {
   '/api/public/football/matches': typeof ApiPublicFootballMatchesRoute
   '/api/public/football/standings': typeof ApiPublicFootballStandingsRoute
   '/api/public/scoreline/privacy': typeof ApiPublicScorelinePrivacyRoute
+  '/api/public/scoremate/privacy': typeof ApiPublicScorematePrivacyRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -156,6 +165,7 @@ export interface FileRoutesById {
   '/api/public/football/matches': typeof ApiPublicFootballMatchesRoute
   '/api/public/football/standings': typeof ApiPublicFootballStandingsRoute
   '/api/public/scoreline/privacy': typeof ApiPublicScorelinePrivacyRoute
+  '/api/public/scoremate/privacy': typeof ApiPublicScorematePrivacyRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -175,6 +185,7 @@ export interface FileRouteTypes {
     | '/api/public/football/matches'
     | '/api/public/football/standings'
     | '/api/public/scoreline/privacy'
+    | '/api/public/scoremate/privacy'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -192,6 +203,7 @@ export interface FileRouteTypes {
     | '/api/public/football/matches'
     | '/api/public/football/standings'
     | '/api/public/scoreline/privacy'
+    | '/api/public/scoremate/privacy'
   id:
     | '__root__'
     | '/'
@@ -209,6 +221,7 @@ export interface FileRouteTypes {
     | '/api/public/football/matches'
     | '/api/public/football/standings'
     | '/api/public/scoreline/privacy'
+    | '/api/public/scoremate/privacy'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -227,6 +240,7 @@ export interface RootRouteChildren {
   ApiPublicFootballMatchesRoute: typeof ApiPublicFootballMatchesRoute
   ApiPublicFootballStandingsRoute: typeof ApiPublicFootballStandingsRoute
   ApiPublicScorelinePrivacyRoute: typeof ApiPublicScorelinePrivacyRoute
+  ApiPublicScorematePrivacyRoute: typeof ApiPublicScorematePrivacyRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -336,6 +350,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicScorelinePrivacyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/scoremate/privacy': {
+      id: '/api/public/scoremate/privacy'
+      path: '/api/public/scoremate/privacy'
+      fullPath: '/api/public/scoremate/privacy'
+      preLoaderRoute: typeof ApiPublicScorematePrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -355,6 +376,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicFootballMatchesRoute: ApiPublicFootballMatchesRoute,
   ApiPublicFootballStandingsRoute: ApiPublicFootballStandingsRoute,
   ApiPublicScorelinePrivacyRoute: ApiPublicScorelinePrivacyRoute,
+  ApiPublicScorematePrivacyRoute: ApiPublicScorematePrivacyRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

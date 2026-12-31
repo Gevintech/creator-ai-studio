@@ -198,6 +198,10 @@ class AdsSection extends StatelessWidget {
         Toggle('Banners', cfg.bannersEnabled, on ? (v) => s.set('bannersEnabled', v) : null, sub: 'Between match groups and on match pages'),
         Toggle('Full-screen ads', cfg.interstitialEnabled, on ? (v) => s.set('interstitialEnabled', v) : null, sub: 'Shown when opening a match'),
       ]),
+      Group('ScoreMate Premium', [
+        Toggle('Offer Premium (remove ads)', cfg.premiumEnabled, (v) => s.set('premiumEnabled', v),
+            sub: 'Shows "Remove ads" in More. Subscribers keep Premium either way.'),
+      ], note: 'Subscription scoremate_premium: monthly, and yearly with a 7-day free trial. Prices are set in Play Console → Monetize → Subscriptions.'),
       Group('Frequency', [
         NumberStepper('Full-screen ad every', cfg.interstitialEvery, 2, 50, (v) => s.set('interstitialEvery', v), unit: '', sub: 'matches opened'),
         NumberStepper('At least', cfg.interstitialGapMinutes, 1, 120, (v) => s.set('interstitialGapMinutes', v), unit: ' min', sub: 'between full-screen ads'),
