@@ -25,6 +25,7 @@ class Ads {
   static int _opens = 0;
   static DateTime _lastFullScreen = DateTime.fromMillisecondsSinceEpoch(0);
   static DateTime? _leftAt;
+  static final DateTime _launchedAt = DateTime.now();
   static bool _fullScreenShowing = false;
   static bool _skipNextAppOpen = false;
   static final privacyOptionsRequired = ValueNotifier<bool>(false);
@@ -67,16 +68,12 @@ class Ads {
     if (!enabled || premium || _initCalled) return;
     _initCalled = true;
     try {
-      ConsentInformation.instance.requestConsentInfoUpdate(
-        ConsentRequestParameters(),
-        () async {
-          ConsentForm.loadAndShowConsentFormIfRequired((_) async {
-            await _refreshPrivacyStatus();
-            await _start();
-          });
-        },
-        (_) => _start(),
-      );
+      ConsentInformation.instance.requestConsentInfoUpdate(ConsentRequestParameters(), () async {
+        ConsentForm.loadAndShowConsentFormIfRequired((_) async {
+          await _refreshPrivacyStatus();
+          await _start();
+        });
+      }, (_) => _start());
       // Consent from an earlier launch: ads can start straight away.
       if (await ConsentInformation.instance.canRequestAds()) await _start();
     } catch (_) {}
@@ -84,23 +81,29 @@ class Ads {
 
   static Future<void> _refreshPrivacyStatus() async {
     try {
-      privacyOptionsRequired.value = await ConsentInformation.instance.getPrivacyOptionsRequirementStatus() ==
-          PrivacyOptionsRequirementStatus.required;
+      privacyOptionsRequired.value =
+          await ConsentInformation.instance.getPrivacyOptionsRequirementStatus() == PrivacyOptionsRequirementStatus.required;
     } catch (_) {}
   }
 
+  static bool _starting = false;
+
   static Future<void> _start() async {
-    if (_started) return;
+    if (_started || _starting) return;
+    _starting = true;
     try {
       if (!await ConsentInformation.instance.canRequestAds()) return;
-      _started = true;
       await MobileAds.instance.initialize();
+      _started = true;
       await _refreshPrivacyStatus();
       _loadInterstitial();
       _loadRewarded();
       _loadRewardedInterstitial();
       _loadAppOpen();
-    } catch (_) {}
+    } catch (_) {
+    } finally {
+      _starting = false;
+    }
   }
 
   /// "Privacy choices" in More, for people who want to change their ad consent.
@@ -114,93 +117,117 @@ class Ads {
   // ---------- loading ----------
 
   static void _loadInterstitial() {
-    if (!settings.interstitialEnabled) return;
-    InterstitialAd.load(
-      adUnitId: settings.interstitialUnit,
-      request: const AdRequest(),
-      adLoadCallback: InterstitialAdLoadCallback(
-        onAdLoaded: (ad) => _interstitial = ad,
-        onAdFailedToLoad: (_) {
-          _interstitial = null;
-          Future.delayed(const Duration(minutes: 1), _loadInterstitial);
-        },
-      ),
-    );
+    if (!_started) return;
+    try {
+      if (!settings.interstitialEnabled) return;
+      InterstitialAd.load(
+        adUnitId: settings.interstitialUnit,
+        request: const AdRequest(),
+        adLoadCallback: InterstitialAdLoadCallback(
+          onAdLoaded: (ad) => _interstitial = ad,
+          onAdFailedToLoad: (_) {
+            _interstitial = null;
+            Future.delayed(const Duration(minutes: 1), _loadInterstitial);
+          },
+        ),
+      );
+    } catch (_) {}
   }
 
   static void _updateRewardReady() =>
       rewardReady.value = settings.rewardedEnabled && !premium && (_rewarded != null || _rewardedInterstitial != null);
 
   static void _loadRewarded() {
-    if (!settings.rewardedEnabled) return;
-    RewardedAd.load(
-      adUnitId: settings.rewardedUnit,
-      request: const AdRequest(),
-      rewardedAdLoadCallback: RewardedAdLoadCallback(
-        onAdLoaded: (ad) {
-          _rewarded = ad;
-          _updateRewardReady();
-        },
-        onAdFailedToLoad: (_) {
-          _rewarded = null;
-          _updateRewardReady();
-          Future.delayed(const Duration(minutes: 1), _loadRewarded);
-        },
-      ),
-    );
+    if (!_started) return;
+    try {
+      if (!settings.rewardedEnabled) return;
+      RewardedAd.load(
+        adUnitId: settings.rewardedUnit,
+        request: const AdRequest(),
+        rewardedAdLoadCallback: RewardedAdLoadCallback(
+          onAdLoaded: (ad) {
+            _rewarded = ad;
+            _updateRewardReady();
+          },
+          onAdFailedToLoad: (_) {
+            _rewarded = null;
+            _updateRewardReady();
+            Future.delayed(const Duration(minutes: 1), _loadRewarded);
+          },
+        ),
+      );
+    } catch (_) {}
   }
 
   static void _loadRewardedInterstitial() {
-    if (!settings.rewardedEnabled) return;
-    RewardedInterstitialAd.load(
-      adUnitId: settings.rewardedInterstitialUnit,
-      request: const AdRequest(),
-      rewardedInterstitialAdLoadCallback: RewardedInterstitialAdLoadCallback(
-        onAdLoaded: (ad) {
-          _rewardedInterstitial = ad;
-          _updateRewardReady();
-        },
-        onAdFailedToLoad: (_) {
-          _rewardedInterstitial = null;
-          _updateRewardReady();
-          Future.delayed(const Duration(minutes: 2), _loadRewardedInterstitial);
-        },
-      ),
-    );
+    if (!_started) return;
+    try {
+      if (!settings.rewardedEnabled) return;
+      RewardedInterstitialAd.load(
+        adUnitId: settings.rewardedInterstitialUnit,
+        request: const AdRequest(),
+        rewardedInterstitialAdLoadCallback: RewardedInterstitialAdLoadCallback(
+          onAdLoaded: (ad) {
+            _rewardedInterstitial = ad;
+            _updateRewardReady();
+          },
+          onAdFailedToLoad: (_) {
+            _rewardedInterstitial = null;
+            _updateRewardReady();
+            Future.delayed(const Duration(minutes: 2), _loadRewardedInterstitial);
+          },
+        ),
+      );
+    } catch (_) {}
   }
 
   static void _loadAppOpen() {
-    if (!settings.appOpenEnabled) return;
-    AppOpenAd.load(
-      adUnitId: settings.appOpenUnit,
-      request: const AdRequest(),
-      adLoadCallback: AppOpenAdLoadCallback(
-        onAdLoaded: (ad) {
-          _appOpen = ad;
-          _appOpenLoadedAt = DateTime.now();
-        },
-        onAdFailedToLoad: (_) {
-          _appOpen = null;
-          Future.delayed(const Duration(minutes: 2), _loadAppOpen);
-        },
-      ),
-    );
+    if (!_started) return;
+    try {
+      if (!settings.appOpenEnabled) return;
+      AppOpenAd.load(
+        adUnitId: settings.appOpenUnit,
+        request: const AdRequest(),
+        adLoadCallback: AppOpenAdLoadCallback(
+          onAdLoaded: (ad) {
+            _appOpen = ad;
+            _appOpenLoadedAt = DateTime.now();
+          },
+          onAdFailedToLoad: (_) {
+            _appOpen = null;
+            Future.delayed(const Duration(minutes: 2), _loadAppOpen);
+          },
+        ),
+      );
+    } catch (_) {}
   }
 
   static FullScreenContentCallback<T> _callback<T extends Ad>(void Function() reload) => FullScreenContentCallback<T>(
-        onAdShowedFullScreenContent: (_) => _fullScreenShowing = true,
-        onAdDismissedFullScreenContent: (a) {
-          _fullScreenShowing = false;
-          _lastFullScreen = DateTime.now();
-          a.dispose();
-          reload();
-        },
-        onAdFailedToShowFullScreenContent: (a, _) {
-          _fullScreenShowing = false;
-          a.dispose();
-          reload();
-        },
-      );
+    onAdShowedFullScreenContent: (_) => _fullScreenShowing = true,
+    onAdDismissedFullScreenContent: (a) {
+      _fullScreenShowing = false;
+      _lastFullScreen = DateTime.now();
+      a.dispose();
+      reload();
+    },
+    onAdFailedToShowFullScreenContent: (a, _) {
+      _fullScreenShowing = false;
+      a.dispose();
+      reload();
+    },
+  );
+
+  static void _safeShow(Future<void> Function() show, {void Function()? onFail}) {
+    try {
+      show().catchError((Object _) {
+        _fullScreenShowing = false;
+        onFail?.call();
+      });
+    } catch (_) {
+      _fullScreenShowing = false;
+      onFail?.call();
+    }
+  }
 
   // ---------- full-screen ad when opening a match ----------
 
@@ -216,7 +243,7 @@ class Ads {
     if (DateTime.now().difference(_lastFullScreen) < Duration(minutes: settings.interstitialGapMinutes)) return;
     _interstitial = null;
     ad.fullScreenContentCallback = _callback<InterstitialAd>(_loadInterstitial);
-    ad.show();
+    _safeShow(ad.show);
   }
 
   // ---------- app-open ad ----------
@@ -236,6 +263,7 @@ class Ads {
     }
     if (left == null || !_canShowFullScreen || !settings.appOpenEnabled) return;
     final now = DateTime.now();
+    if (now.difference(_launchedAt) < const Duration(minutes: 2)) return;
     if (now.difference(left) < const Duration(seconds: 30)) return; // a quick glance at another app
     if (now.difference(_lastFullScreen) < Duration(minutes: settings.appOpenGapMinutes)) return;
     final ad = _appOpen;
@@ -248,7 +276,7 @@ class Ads {
     }
     _appOpen = null;
     ad.fullScreenContentCallback = _callback<AppOpenAd>(_loadAppOpen);
-    ad.show();
+    _safeShow(ad.show);
   }
 
   // ---------- rewarded ----------
@@ -307,7 +335,7 @@ class Ads {
           _loadRewarded();
         },
       );
-      rewarded.show(onUserEarnedReward: (_, _) => earned = true);
+      _safeShow(() => rewarded.show(onUserEarnedReward: (_, _) => earned = true), onFail: onReward);
     } else {
       _rewardedInterstitial = null;
       fallback!.fullScreenContentCallback = FullScreenContentCallback<RewardedInterstitialAd>(
@@ -326,7 +354,7 @@ class Ads {
           _loadRewardedInterstitial();
         },
       );
-      fallback.show(onUserEarnedReward: (_, _) => earned = true);
+      _safeShow(() => fallback.show(onUserEarnedReward: (_, _) => earned = true), onFail: onReward);
     }
     _updateRewardReady();
   }
@@ -383,9 +411,17 @@ class _BannerSlotState extends State<BannerSlot> {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(color: C.adBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+      decoration: BoxDecoration(
+        color: C.adBg,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: C.line),
+      ),
       alignment: Alignment.center,
-      child: SizedBox(width: ad.size.width.toDouble(), height: ad.size.height.toDouble(), child: AdWidget(ad: ad)),
+      child: SizedBox(
+        width: ad.size.width.toDouble(),
+        height: ad.size.height.toDouble(),
+        child: AdWidget(ad: ad),
+      ),
     );
   }
 }
