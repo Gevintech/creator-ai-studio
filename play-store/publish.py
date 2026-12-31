@@ -250,7 +250,7 @@ def setup_premium(play, cfg=None):
                 "regionalConfigs": [{"regionCode": r, "free": {}} for r in regions],
                 "otherRegionsConfig": {"free": {}},
             }],
-            "targeting": {"acquisitionRule": {"scope": {"specificSubscriptionInApp": PREMIUM_ID}}},
+            "targeting": {"acquisitionRule": {"scope": {"thisSubscription": {}}}},
             "regionalConfigs": [{"regionCode": r, "newSubscriberAvailability": True} for r in regions],
             "otherRegionsConfig": {"otherRegionsNewSubscriberAvailability": True},
         }
