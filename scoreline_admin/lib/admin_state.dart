@@ -20,6 +20,9 @@ class AdminState extends ChangeNotifier {
   PrimaryCheck? primary; // main API
   bool checkingPrimary = false;
   NotifierStatus? notifier;
+
+  /// Why the notifier status could not be read (empty when it was read).
+  String notifierError = '';
   List<PushItem> history = [];
   List<LogEntry> log = [];
   bool loadingPush = false;
@@ -58,14 +61,16 @@ class AdminState extends ChangeNotifier {
   Future<void> refreshPush() async {
     loadingPush = true;
     notifyListeners();
-    try {
-      final r = await Future.wait([backend.notifierStatus(), backend.pushHistory(), backend.alertLog(DateTime.now())]);
-      notifier = r[0] as NotifierStatus?;
-      history = r[1] as List<PushItem>;
-      log = r[2] as List<LogEntry>;
-    } catch (_) {
-      // Shown as "not set up" in the panel.
-    }
+    // Each part loads on its own, so one failing read doesn't hide the others.
+    notifierError = '';
+    await Future.wait([
+      backend.notifierStatus().then((v) => notifier = v).catchError((Object e) {
+        notifierError = '$e';
+        return null;
+      }),
+      backend.pushHistory().then((v) => history = v).catchError((Object _) => history),
+      backend.alertLog(DateTime.now()).then((v) => log = v).catchError((Object _) => log),
+    ]);
     loadingPush = false;
     notifyListeners();
   }

@@ -89,6 +89,21 @@ class DashboardSection extends StatelessWidget {
             padding: const EdgeInsets.all(14),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               StatusLine(notifierHealth.$1, notifierHealth.$2, busy: s.loadingPush),
+              if (n != null && n.error.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 16, 8),
+                  child: Text('Last error: ${n.error}', style: const TextStyle(color: C.amber, fontSize: 12)),
+                )
+              else if (n == null && s.notifierError.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 16, 8),
+                  child: Text(s.notifierError, style: const TextStyle(color: C.amber, fontSize: 12)),
+                ),
+              if (n?.lastRun != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 16, 8),
+                  child: Text('Last run: ${n!.lastRun!.toLocal().toString().substring(0, 19)}', style: const TextStyle(color: C.muted, fontSize: 12)),
+                ),
               if (n?.lastRun != null) ...[
                 const SizedBox(height: 4),
                 Text('Last check ${ago(n!.lastRun!)}${n.error.isNotEmpty ? ' · ${n.error}' : ''}', style: const TextStyle(color: C.muted, fontSize: 12)),
