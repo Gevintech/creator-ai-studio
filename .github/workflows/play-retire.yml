@@ -1,0 +1,32 @@
+name: Retire old Google Play subscriptions
+
+# Deactivates the base plans of the subscriptions listed in play-store/retired.json
+# (old Creator Ai plans), so nobody can start them. Existing subscribers are not cancelled.
+on:
+  push:
+    paths:
+      - "play-store/retired.json"
+      - ".github/workflows/play-retire.yml"
+
+concurrency:
+  group: google-play
+  cancel-in-progress: false
+
+jobs:
+  retire:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Deactivate old subscriptions
+        run: |
+          if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then echo "::warning::Missing secret: PLAY_SERVICE_ACCOUNT_JSON"; exit 0; fi
+          pip install --quiet google-auth requests
+          ids=$(python3 -c 'import json;print(",".join(json.load(open("play-store/retired.json"))["subscriptions"]))')
+          python3 play-store/publish.py --retire "$ids"

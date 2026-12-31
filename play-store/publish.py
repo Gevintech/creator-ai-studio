@@ -263,15 +263,38 @@ def setup_premium(play, cfg=None):
         print("Activated the free trial")
 
 
+# ---------- old subscriptions ----------
+
+def retire(play, product_ids):
+    """Deactivates every base plan of these subscriptions: no new sign-ups.
+    People already subscribed keep their subscription (Google keeps billing them)."""
+    for pid in product_ids:
+        sub = play.call("GET", f"/subscriptions/{pid}", ok404=True)
+        if sub is None:
+            print(f"{pid}: not found on Google Play (nothing to do)")
+            continue
+        for b in sub.get("basePlans", []):
+            bp, state = b["basePlanId"], b.get("state")
+            if state == "ACTIVE":
+                play.call("POST", f"/subscriptions/{pid}/basePlans/{bp}:deactivate",
+                          {"packageName": play.pkg, "productId": pid, "basePlanId": bp})
+                print(f"{pid} / {bp}: deactivated")
+            else:
+                print(f"{pid} / {bp}: already {state}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--aab", help="App bundle to upload")
     ap.add_argument("--listing", action="store_true", help="Update store text and graphics")
     ap.add_argument("--premium", action="store_true", help="Create/activate ScoreMate Premium")
+    ap.add_argument("--retire", help="Comma-separated subscription ids whose base plans to deactivate")
     a = ap.parse_args()
     cfg = settings()
     try:
         play = Play(cfg.get("package", "com.creatorai.pro"))
+        if a.retire:
+            retire(play, [x.strip() for x in a.retire.split(",") if x.strip()])
         if a.premium:
             setup_premium(play, cfg)
         if a.aab or a.listing:

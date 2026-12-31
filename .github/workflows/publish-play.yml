@@ -8,6 +8,7 @@ on:
   push:
     paths:
       - "play-store/**"
+      - "!play-store/retired.json"
       - ".github/workflows/publish-play.yml"
   workflow_dispatch:
 
