@@ -113,6 +113,9 @@ def publish_edit(play, aab=None, listing=False, cfg=None):
                 code = None
             else:
                 raise
+        if code is not None and code in existing:
+            print(f"::notice::Version {code} is already on Google Play; the release is left as it is.")
+            code = None
         if code is not None:
             if existing and code <= max(existing):
                 raise PlayError(f"Version code {code} is not above the newest on Play ({max(existing)}).")
