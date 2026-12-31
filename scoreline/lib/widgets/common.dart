@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/ads.dart';
 import '../config.dart';
 import '../models.dart';
 import '../theme.dart';
@@ -468,6 +469,7 @@ class ErrorRetry extends StatelessWidget {
 Future<void> openLink(String url) async {
   final u = Uri.tryParse(url);
   if (u == null || !(u.scheme == 'https' || u.scheme == 'http')) return;
+  Ads.skipNextAppOpen();
   await launchUrl(u, mode: LaunchMode.externalApplication);
 }
 

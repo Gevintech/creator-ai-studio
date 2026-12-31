@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../config.dart';
 import '../models.dart';
+import 'premium_screen.dart';
 import '../services/ads.dart';
 import '../state.dart';
 import '../theme.dart';
@@ -45,6 +46,7 @@ class _MatchScreenState extends State<MatchScreen> {
   @override
   void initState() {
     super.initState();
+    Ads.changes.addListener(_adsChanged);
     if (_hasDetails) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _load();
@@ -58,8 +60,13 @@ class _MatchScreenState extends State<MatchScreen> {
 
   @override
   void dispose() {
+    Ads.changes.removeListener(_adsChanged);
     _timer?.cancel();
     super.dispose();
+  }
+
+  void _adsChanged() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _load({bool force = false}) async {
@@ -124,7 +131,10 @@ class _MatchScreenState extends State<MatchScreen> {
           IconButton(
             tooltip: 'Share',
             icon: const Icon(Icons.ios_share_rounded, size: 21),
-            onPressed: () => SharePlus.instance.share(ShareParams(text: _shareText(g))),
+            onPressed: () {
+              Ads.skipNextAppOpen();
+              SharePlus.instance.share(ShareParams(text: _shareText(g)));
+            },
           ),
         ]),
         body: NestedScrollView(
@@ -135,7 +145,10 @@ class _MatchScreenState extends State<MatchScreen> {
           ],
           body: TabBarView(children: [
             for (final t in tabs)
-              switch (t) {
+              if (const {'Line-ups', 'Stats', 'Commentary', 'H2H'}.contains(t) && !Ads.isUnlocked(g.id))
+                _LockedTab(matchId: g.id, what: t)
+              else
+                switch (t) {
                 'Line-ups' => _LineupsTab(detail: d!),
                 'Stats' => _StatsTab(detail: d!),
                 'Commentary' => _CommentaryTab(detail: d!),
@@ -153,6 +166,56 @@ class _MatchScreenState extends State<MatchScreen> {
     final score = g.hasScore ? '${g.home} ${g.homeScore}-${g.awayScore} ${g.away}' : '${g.home} vs ${g.away}';
     final when = g.isLive ? ' (${g.label})' : (g.state == GameState.post ? ' (FT)' : '');
     return '$score$when · ${g.league}\nFollow it live on ${AppConfig.appName}: ${AppConfig.playStoreUrl}';
+  }
+}
+
+/// Match details behind a short rewarded video (24 h per match). Score, events and
+/// the table stay free; Premium unlocks everything.
+class _LockedTab extends StatelessWidget {
+  const _LockedTab({required this.matchId, required this.what});
+  final String matchId;
+  final String what;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    return ListView(padding: const EdgeInsets.all(20), children: [
+      Container(
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(20), border: Border.all(color: C.line)),
+        child: Column(children: [
+          Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(color: C.lime, shape: BoxShape.circle),
+            child: Icon(Icons.play_arrow_rounded, size: 34, color: C.onLime),
+          ),
+          const SizedBox(height: 14),
+          Text('Unlock $what', style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text('Watch a short video to see line-ups, stats, commentary and head-to-head for this match for 24 hours.',
+              textAlign: TextAlign.center, style: TextStyle(color: C.muted, height: 1.4)),
+          const SizedBox(height: 18),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => Ads.unlockMatch(matchId),
+              style: FilledButton.styleFrom(
+                  backgroundColor: C.lime, foregroundColor: C.onLime, padding: const EdgeInsets.symmetric(vertical: 14), shape: const StadiumBorder()),
+              icon: const Icon(Icons.smart_display_rounded),
+              label: const Text('Watch video to unlock', style: TextStyle(fontWeight: FontWeight.w800)),
+            ),
+          ),
+          if (s.settings.premiumEnabled) ...[
+            const SizedBox(height: 6),
+            TextButton(
+              onPressed: () => openPremium(context),
+              child: Text('Or go Premium: everything unlocked, no ads', style: TextStyle(color: C.accent, fontWeight: FontWeight.w600)),
+            ),
+          ],
+        ]),
+      ),
+    ]);
   }
 }
 

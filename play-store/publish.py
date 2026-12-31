@@ -92,7 +92,8 @@ def publish_edit(play, aab=None, listing=False, cfg=None):
     cfg = cfg or settings()
     edit = play.call("POST", "/edits", {})["id"]
     e = f"/edits/{edit}"
-    lang = play.call("GET", f"{e}/details").get("defaultLanguage") or "en-US"
+    details = play.call("GET", f"{e}/details")
+    lang = details.get("defaultLanguage") or "en-US"
     print(f"Edit {edit} (store language {lang})")
     changed = False
 
@@ -133,6 +134,13 @@ def publish_edit(play, aab=None, listing=False, cfg=None):
             changed = True
 
     if listing:
+        site = cfg.get("website")
+        if site and details.get("contactWebsite") != site:
+            try:
+                play.call("PATCH", f"{e}/details", {"contactWebsite": site})
+                print(f"Website set to {site} (AdMob reads app-ads.txt there)")
+            except Exception as err:  # never block the release for the website field
+                print(f"::warning::Could not set the website: {err}")
         title = listing_block("App name")
         short = listing_block("Short description")
         full = listing_block("Full description")

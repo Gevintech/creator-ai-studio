@@ -87,6 +87,9 @@ class Announcement {
   bool get visible => active && (title.isNotEmpty || body.isNotEmpty);
 }
 
+/// Google's sample AdMob publisher (test ads only).
+const testPublisher = 'ca-app-pub-3940256099942544';
+
 class RemoteSettings {
   // Data sources
   final String apiUrl;
@@ -115,6 +118,17 @@ class RemoteSettings {
   final String bannerUnit;
   final String interstitialUnit;
 
+  /// Rewarded videos people choose to watch: unlock a match's details, or [adFreeMinutes] without ads.
+  final bool rewardedEnabled;
+  final int adFreeMinutes;
+  final String rewardedUnit;
+  final String rewardedInterstitialUnit;
+
+  /// Full-screen ad when someone returns to the app, at most every [appOpenGapMinutes].
+  final bool appOpenEnabled;
+  final int appOpenGapMinutes;
+  final String appOpenUnit;
+
   // App status
   final bool maintenance;
   final String maintenanceMessage;
@@ -142,11 +156,18 @@ class RemoteSettings {
     this.premiumEnabled = true,
     this.bannersEnabled = true,
     this.interstitialEnabled = true,
-    this.interstitialEvery = 4,
-    this.interstitialGapMinutes = 3,
-    this.bannerEveryGroups = 6,
-    this.bannerUnit = 'ca-app-pub-3940256099942544/6300978111',
-    this.interstitialUnit = 'ca-app-pub-3940256099942544/1033173712',
+    this.interstitialEvery = 3,
+    this.interstitialGapMinutes = 2,
+    this.bannerEveryGroups = 4,
+    this.bannerUnit = 'ca-app-pub-2384663235959498/5118103760',
+    this.interstitialUnit = 'ca-app-pub-2384663235959498/7416964040',
+    this.rewardedEnabled = true,
+    this.adFreeMinutes = 60,
+    this.rewardedUnit = 'ca-app-pub-2384663235959498/9988743333',
+    this.rewardedInterstitialUnit = 'ca-app-pub-2384663235959498/5397305360',
+    this.appOpenEnabled = true,
+    this.appOpenGapMinutes = 4,
+    this.appOpenUnit = 'ca-app-pub-2384663235959498/6109208078',
     this.maintenance = false,
     this.maintenanceMessage = "We're updating ScoreMate. Please check back shortly.",
     this.minVersionCode = 0,
@@ -170,7 +191,9 @@ class RemoteSettings {
         : d.leagues;
     String unit(String k, String def) {
       final v = _s(j[k], def).trim();
-      return v.isEmpty ? def : v;
+      // Google's sample ids earn nothing: an old saved test id falls back to ScoreMate's own.
+      if (v.isEmpty || v.startsWith(testPublisher) || !v.startsWith('ca-app-pub-')) return def;
+      return v;
     }
 
     return RemoteSettings(
@@ -193,6 +216,13 @@ class RemoteSettings {
       bannerEveryGroups: _i(j['bannerEveryGroups'], d.bannerEveryGroups).clamp(1, 50),
       bannerUnit: unit('bannerUnit', d.bannerUnit),
       interstitialUnit: unit('interstitialUnit', d.interstitialUnit),
+      rewardedEnabled: _b(j['rewardedEnabled'], d.rewardedEnabled),
+      adFreeMinutes: _i(j['adFreeMinutes'], d.adFreeMinutes).clamp(0, 1440),
+      rewardedUnit: unit('rewardedUnit', d.rewardedUnit),
+      rewardedInterstitialUnit: unit('rewardedInterstitialUnit', d.rewardedInterstitialUnit),
+      appOpenEnabled: _b(j['appOpenEnabled'], d.appOpenEnabled),
+      appOpenGapMinutes: _i(j['appOpenGapMinutes'], d.appOpenGapMinutes).clamp(1, 240),
+      appOpenUnit: unit('appOpenUnit', d.appOpenUnit),
       maintenance: _b(j['maintenance'], d.maintenance),
       maintenanceMessage: _s(j['maintenanceMessage'], d.maintenanceMessage),
       minVersionCode: _i(j['minVersionCode'], d.minVersionCode),
@@ -224,6 +254,13 @@ class RemoteSettings {
         'bannerEveryGroups': bannerEveryGroups,
         'bannerUnit': bannerUnit,
         'interstitialUnit': interstitialUnit,
+        'rewardedEnabled': rewardedEnabled,
+        'adFreeMinutes': adFreeMinutes,
+        'rewardedUnit': rewardedUnit,
+        'rewardedInterstitialUnit': rewardedInterstitialUnit,
+        'appOpenEnabled': appOpenEnabled,
+        'appOpenGapMinutes': appOpenGapMinutes,
+        'appOpenUnit': appOpenUnit,
         'maintenance': maintenance,
         'maintenanceMessage': maintenanceMessage,
         'minVersionCode': minVersionCode,

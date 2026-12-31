@@ -68,14 +68,14 @@ Screenshots use made-up clubs, players and headlines so they are safe to publish
 
 **Release notes** (What's new)
 ```
-ScoreLine is now ScoreMate! Goal alerts for your teams (even when the app is closed), full match centre with line-ups, stats and commentary, league tables, team pages, top players and football news. New: ScoreMate Premium removes all ads, with a 7-day free trial on the yearly plan.
+ScoreMate: goal alerts for your teams (even when the app is closed), full match centre with line-ups, stats and commentary, league tables, team pages, top players and football news. New: watch a short video to unlock a match's details or enjoy an ad-free hour, and ScoreMate Premium removes all ads with a 7-day free trial on yearly.
 ```
 
 ## Store settings
 - **App category:** Sports
 - **Tags:** Football, Sports news, Live scores
 - **Contact email:** Gevintechsolutions@gmail.com
-- **Website:** (optional) leave blank
+- **Website:** https://genai-creative-suite.lovable.app (AdMob reads https://genai-creative-suite.lovable.app/app-ads.txt from it)
 - **Privacy policy URL:** `https://genai-creative-suite.lovable.app/api/public/scoremate/privacy`
   (goes live after you press Publish/Update in Lovable; also paste it into the admin app → Info & links → Privacy policy URL)
 

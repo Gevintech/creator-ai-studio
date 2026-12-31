@@ -14,8 +14,8 @@ import re
 import sys
 
 APP_LABEL = "ScoreMate"
-# Google's test AdMob app id. Replace with your own (ca-app-pub-...~...) before earning.
-ADMOB_APP_ID = "ca-app-pub-3940256099942544~3347511713"
+# ScoreMate's AdMob app id.
+ADMOB_APP_ID = "ca-app-pub-2384663235959498~8921617401"
 APPLICATION_ID = "com.creatorai.pro"
 
 root = pathlib.Path(__file__).resolve().parent.parent

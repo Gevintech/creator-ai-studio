@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/ads.dart';
 import '../config.dart';
 
 import '../state.dart';
@@ -60,8 +61,10 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
     final s = AppScope.read(context);
     if (state == AppLifecycleState.resumed) {
       s.resume();
+      Ads.onResumed();
     } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       s.pause();
+      Ads.onPaused();
     }
   }
 

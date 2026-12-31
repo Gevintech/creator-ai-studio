@@ -160,4 +160,28 @@ void main() {
     expect(admin.readAsStringSync(), File('lib/remote_settings.dart').readAsStringSync(),
         reason: 'Copy scoreline/lib/remote_settings.dart to scoreline_admin/lib/');
   });
+
+  group('ads', () {
+    test('real ScoreMate ad units by default; saved Google test ids are replaced', () {
+      const d = RemoteSettings.defaults;
+      for (final u in [d.bannerUnit, d.interstitialUnit, d.rewardedUnit, d.rewardedInterstitialUnit, d.appOpenUnit]) {
+        expect(u, startsWith('ca-app-pub-2384663235959498/'));
+      }
+      final s = RemoteSettings.fromJson({
+        'bannerUnit': 'ca-app-pub-3940256099942544/6300978111',
+        'rewardedUnit': 'ca-app-pub-1111111111111111/22',
+        'appOpenUnit': 'nonsense',
+        'adFreeMinutes': 99999,
+        'appOpenGapMinutes': 0,
+        'rewardedEnabled': false,
+      });
+      expect(s.bannerUnit, d.bannerUnit);
+      expect(s.rewardedUnit, 'ca-app-pub-1111111111111111/22');
+      expect(s.appOpenUnit, d.appOpenUnit);
+      expect(s.adFreeMinutes, 1440);
+      expect(s.appOpenGapMinutes, 1);
+      expect(s.rewardedEnabled, isFalse);
+      expect(RemoteSettings.fromJson(s.toJson()).rewardedUnit, s.rewardedUnit);
+    });
+  });
 }

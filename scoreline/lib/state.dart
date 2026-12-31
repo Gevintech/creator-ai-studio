@@ -119,6 +119,7 @@ class AppState extends ChangeNotifier {
     themeChoice = ThemeChoice.values.asNameMap()[p.getString('theme')] ?? ThemeChoice.system;
     premium = p.getBool('premium') ?? false;
     Ads.premium = premium;
+    await Ads.loadSaved();
     platformBrightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
     _applyTheme();
     await remote.loadCached();
@@ -167,12 +168,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> buyPremium(PremiumPlan plan) => billing.buy(plan);
+  Future<void> buyPremium(PremiumPlan plan) {
+    Ads.skipNextAppOpen();
+    return billing.buy(plan);
+  }
 
   void _setPremium(bool v) {
     if (v == premium) return;
     premium = v;
     Ads.premium = v;
+    Ads.premiumChanged();
     _prefs?.setBool('premium', v);
     // Subscription ended: ads (and the consent form) start again.
     if (!v) Ads.init();

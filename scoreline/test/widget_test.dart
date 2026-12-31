@@ -161,6 +161,27 @@ void main() {
     expect(find.text('Scheibig'), findsOneWidget);
   });
 
+  testWidgets('rewarded video unlocks a match\'s line-ups; score and table stay free', (t) async {
+    await pump(t, sampleFeed());
+    Ads.enabled = true; // ads can't load in tests, so the reward is granted straight away
+    addTearDown(() => Ads.enabled = false);
+    await t.tap(find.text('Felgueiras'));
+    await settle(t);
+    expect(find.text('2 - 1'), findsOneWidget);
+    await t.tap(find.text('Line-ups'));
+    await settle(t);
+    expect(find.text('Unlock Line-ups'), findsOneWidget);
+    expect(find.text('4-4-2'), findsNothing);
+    await t.tap(find.text('Watch video to unlock'));
+    await settle(t);
+    expect(find.text('4-4-2'), findsOneWidget);
+    for (final tab in ['H2H', 'Table']) {
+      await t.tap(find.text(tab));
+      await settle(t);
+    }
+    expect(find.text('Pts'), findsOneWidget);
+  });
+
   testWidgets('following a team subscribes to its alert topics and survives restarts', (t) async {
     final push = NoPush();
     final s = await pump(t, sampleFeed(), push: push);
@@ -305,6 +326,8 @@ void main() {
 
   testWidgets('privacy policy', (t) async {
     await pump(t, FakeFeed(), home: const MoreScreen());
+    await t.ensureVisible(find.text('Privacy policy'));
+    await settle(t);
     await t.tap(find.text('Privacy policy'));
     await settle(t);
     expect(find.text('Notifications'), findsOneWidget);

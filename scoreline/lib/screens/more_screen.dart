@@ -15,6 +15,7 @@ class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
 
   Future<void> _open(BuildContext context, Uri uri) async {
+    Ads.skipNextAppOpen();
     try {
       if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
     } catch (_) {}
@@ -51,11 +52,24 @@ class MoreScreen extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(20, 16, 20, 14),
           child: Text('More', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
         ),
-        if (s.premium || s.settings.premiumEnabled)
+        if (s.premium || s.settings.premiumEnabled || (s.settings.adsEnabled && s.settings.rewardedEnabled && s.settings.adFreeMinutes > 0))
           card([
-            tile(Icons.workspace_premium_rounded, s.premium ? 'ScoreMate Premium' : 'Remove ads',
-                sub: s.premium ? 'Active · no ads' : 'Go Premium · 7-day free trial on yearly',
-                onTap: () => openPremium(context)),
+            if (s.premium || s.settings.premiumEnabled)
+              tile(Icons.workspace_premium_rounded, s.premium ? 'ScoreMate Premium' : 'Remove ads',
+                  sub: s.premium ? 'Active · no ads' : 'Go Premium · 7-day free trial on yearly',
+                  onTap: () => openPremium(context)),
+            if (!s.premium && s.settings.adsEnabled && s.settings.rewardedEnabled && s.settings.adFreeMinutes > 0)
+              ValueListenableBuilder<int>(
+                valueListenable: Ads.changes,
+                builder: (_, _, _) {
+                  final until = Ads.adFreeUntil;
+                  final on = until.isAfter(DateTime.now());
+                  final hh = until.hour.toString().padLeft(2, '0'), mm = until.minute.toString().padLeft(2, '0');
+                  return tile(Icons.smart_display_rounded, on ? 'Ad-free until $hh:$mm' : 'Watch a video, no ads for ${_mins(s.settings.adFreeMinutes)}',
+                      sub: on ? 'Thanks for watching!' : 'A short video turns off banners and full-screen ads',
+                      onTap: on ? null : Ads.earnAdFreeTime);
+                },
+              ),
           ]),
         if (s.settings.alertsEnabled)
           card([
@@ -82,7 +96,10 @@ class MoreScreen extends StatelessWidget {
         ]),
         card([
           tile(Icons.share_rounded, 'Share ${AppConfig.appName}',
-              onTap: () => SharePlus.instance.share(ShareParams(text: '${s.settings.shareText}\n${AppConfig.playStoreUrl}'))),
+              onTap: () {
+                Ads.skipNextAppOpen();
+                SharePlus.instance.share(ShareParams(text: '${s.settings.shareText}\n${AppConfig.playStoreUrl}'));
+              }),
           tile(Icons.star_rate_rounded, 'Rate ${AppConfig.appName}', onTap: () => _open(context, Uri.parse(AppConfig.playStoreUrl))),
           tile(Icons.mail_rounded, 'Contact support',
               onTap: () => _open(
@@ -183,3 +200,5 @@ class PrivacyScreen extends StatelessWidget {
     );
   }
 }
+
+String _mins(int m) => m % 60 == 0 ? (m == 60 ? '1 hour' : '${m ~/ 60} hours') : '$m min';

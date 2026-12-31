@@ -197,6 +197,9 @@ class AdsSection extends StatelessWidget {
         Toggle('All ads', on, (v) => s.set('adsEnabled', v), sub: 'Master switch. Off hides every ad.'),
         Toggle('Banners', cfg.bannersEnabled, on ? (v) => s.set('bannersEnabled', v) : null, sub: 'Between match groups and on match pages'),
         Toggle('Full-screen ads', cfg.interstitialEnabled, on ? (v) => s.set('interstitialEnabled', v) : null, sub: 'Shown when opening a match'),
+        Toggle('Rewarded videos', cfg.rewardedEnabled, on ? (v) => s.set('rewardedEnabled', v) : null,
+            sub: 'Users watch a video to unlock a match\'s line-ups, stats, commentary and H2H (24 h), or for an ad-free time'),
+        Toggle('App-open ads', cfg.appOpenEnabled, on ? (v) => s.set('appOpenEnabled', v) : null, sub: 'When someone comes back to the app after a while'),
       ]),
       Group('ScoreMate Premium', [
         Toggle('Offer Premium (remove ads)', cfg.premiumEnabled, (v) => s.set('premiumEnabled', v),
@@ -206,19 +209,29 @@ class AdsSection extends StatelessWidget {
         NumberStepper('Full-screen ad every', cfg.interstitialEvery, 2, 50, (v) => s.set('interstitialEvery', v), unit: '', sub: 'matches opened'),
         NumberStepper('At least', cfg.interstitialGapMinutes, 1, 120, (v) => s.set('interstitialGapMinutes', v), unit: ' min', sub: 'between full-screen ads'),
         NumberStepper('Banner every', cfg.bannerEveryGroups, 1, 20, (v) => s.set('bannerEveryGroups', v), sub: 'league groups (plus one after the first)'),
-      ], note: 'Google Play policy: keep full-screen ads infrequent and never during taps. Every 4 matches and 3 minutes apart is a safe start.'),
+        NumberStepper('App-open ad at most every', cfg.appOpenGapMinutes, 1, 240, (v) => s.set('appOpenGapMinutes', v), unit: ' min', sub: 'and never within 2 min of another full-screen ad'),
+        NumberStepper('Ad-free time per video', cfg.adFreeMinutes, 0, 1440, (v) => s.set('adFreeMinutes', v), unit: ' min', sub: '0 hides "Watch a video, no ads" in More'),
+      ], note: 'Google Play policy: keep full-screen ads infrequent and never during taps. Rewarded videos are always the user\'s choice.'),
       Group('AdMob unit ids', [
         DraftField('Banner unit id', '${s.draft['bannerUnit'] ?? ''}', (v) => s.set('bannerUnit', v.trim()), mono: true, hint: 'ca-app-pub-…/…'),
         DraftField('Full-screen unit id', '${s.draft['interstitialUnit'] ?? ''}', (v) => s.set('interstitialUnit', v.trim()), mono: true, hint: 'ca-app-pub-…/…'),
+        DraftField('Rewarded unit id', '${s.draft['rewardedUnit'] ?? ''}', (v) => s.set('rewardedUnit', v.trim()), mono: true, hint: 'ca-app-pub-…/…'),
+        DraftField('Rewarded interstitial unit id', '${s.draft['rewardedInterstitialUnit'] ?? ''}', (v) => s.set('rewardedInterstitialUnit', v.trim()),
+            mono: true, hint: 'ca-app-pub-…/…'),
+        DraftField('App-open unit id', '${s.draft['appOpenUnit'] ?? ''}', (v) => s.set('appOpenUnit', v.trim()), mono: true, hint: 'ca-app-pub-…/…'),
         ListTile(
-          leading: const Icon(Icons.science_rounded),
-          title: const Text("Use Google's test ids"),
+          leading: const Icon(Icons.restore_rounded),
+          title: const Text("Use ScoreMate's AdMob ids"),
           onTap: () {
-            s.set('bannerUnit', RemoteSettings.defaults.bannerUnit);
-            s.set('interstitialUnit', RemoteSettings.defaults.interstitialUnit);
+            const d = RemoteSettings.defaults;
+            s.set('bannerUnit', d.bannerUnit);
+            s.set('interstitialUnit', d.interstitialUnit);
+            s.set('rewardedUnit', d.rewardedUnit);
+            s.set('rewardedInterstitialUnit', d.rewardedInterstitialUnit);
+            s.set('appOpenUnit', d.appOpenUnit);
           },
         ),
-      ], note: 'The AdMob app id is built into the APK; changing it needs a new release. Unit ids change here instantly.'),
+      ], note: 'The AdMob app id is built into the app; changing it needs a new release. Unit ids change here instantly. Google test ids are ignored.'),
     ]);
   }
 }
