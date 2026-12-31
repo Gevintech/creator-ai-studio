@@ -33,7 +33,7 @@ jobs:
         id: key
         run: |
           if [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
-            echo "::warning::Add the repository secret PLAY_SERVICE_ACCOUNT_JSON (Settings → Secrets and variables → Actions), then re-run this workflow. Nothing was published."
+            echo "::warning::Missing secret: PLAY_SERVICE_ACCOUNT_JSON (Settings → Secrets and variables → Actions). Add it, then re-run this workflow. Nothing was published."
             echo "ok=false" >> "$GITHUB_OUTPUT"
           else
             echo "ok=true" >> "$GITHUB_OUTPUT"
