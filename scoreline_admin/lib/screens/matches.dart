@@ -82,7 +82,7 @@ class _MatchesSectionState extends State<MatchesSection> {
             for (final m in live)
               ListTile(
                 title: Text('${m.home} ${m.h}-${m.a} ${m.away}',
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontWeight: FontWeight.w600, color: cfg.hidden.contains(m.id) ? C.dim : C.text)),
                 subtitle: Text('${m.label} · ${m.league}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: C.lime, fontSize: 12)),
