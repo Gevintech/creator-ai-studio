@@ -39,8 +39,8 @@ once (to register) before it can receive alerts.
      `npx wrangler deploy -c wrangler.toml` and then
      `npx wrangler secret put FIREBASE_SERVICE_ACCOUNT -c wrangler.toml` (paste the JSON).
 
-Check it works: the admin app's Dashboard shows "Notifier: running" with the last
-run time, and Alerts → Log lists what was sent.
+Check it works: the admin app's Dashboard shows "Notifier running" with the last
+check time, and Match alerts → "Sent today" lists what was sent.
 
 ## Settings (`wrangler.toml`)
 
