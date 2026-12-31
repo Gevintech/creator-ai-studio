@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent
 STORE = ROOT / "scoreline"
 API = "https://androidpublisher.googleapis.com/androidpublisher/v3/applications"
 UPLOAD = "https://androidpublisher.googleapis.com/upload/androidpublisher/v3/applications"
-REGIONS_VERSION = {"regionsVersion.version": "2022/02"}
+REGIONS_VERSION = {"regionsVersion.version": "2022/02"}  # replaced by the version Play converts prices with
 
 # Must match scoreline/lib/services/billing.dart.
 PREMIUM_ID = "scoremate_premium"
@@ -176,6 +176,9 @@ def money(usd):
 
 def base_plan(play, plan_id, period, usd):
     conv = play.call("POST", "/pricing:convertRegionPrices", {"price": money(usd)})
+    version = conv.get("regionVersion", {}).get("version")
+    if version:
+        REGIONS_VERSION["regionsVersion.version"] = version
     regional = [{"regionCode": code, "newSubscriberAvailability": True, "price": p["price"]}
                 for code, p in sorted(conv.get("convertedRegionPrices", {}).items())]
     other = conv.get("convertedOtherRegionsPrice", {})
@@ -207,6 +210,9 @@ def setup_premium(play, cfg=None):
         "description": "Remove all ads from ScoreMate.",
     }
     sub = play.call("GET", path, ok404=True)
+    # Learn Play's current regions version (needed for every create/patch, even with no new plans).
+    base_plan(play, "probe", "P1M", 1)
+    print(f"Regions version {REGIONS_VERSION['regionsVersion.version']}")
     if sub is None:
         plans = [base_plan(play, pid, period, usd) for pid, (period, usd) in wanted.items()]
         params = {"productId": PREMIUM_ID, **REGIONS_VERSION}
