@@ -19,6 +19,115 @@ class FeedCheck {
   int get live => games.where((g) => g['state'] == 'in').length;
 }
 
+/// A match from the main football API's /live list.
+class LiveMatch {
+  final String id, home, away, homeId, awayId, league, status;
+  final int h, a;
+  const LiveMatch({required this.id, required this.home, required this.away, this.homeId = '', this.awayId = '', this.league = '', this.status = '', this.h = 0, this.a = 0});
+  String get label => RegExp(r'^\d').hasMatch(status) ? "$status'" : status;
+}
+
+List<LiveMatch> parseLive(Object? body) {
+  final out = <LiveMatch>[];
+  if (body is! List) return out;
+  for (final c in body.whereType<Map>()) {
+    for (final l in (c['leagues'] as List? ?? const []).whereType<Map>()) {
+      for (final m in (l['matches'] as List? ?? const []).whereType<Map>()) {
+        final score = RegExp(r'(\d+)\s*-\s*(\d+)').firstMatch('${m['scoretime'] ?? ''}');
+        out.add(LiveMatch(
+          id: '${m['id'] ?? ''}',
+          home: '${m['localteam'] ?? ''}',
+          away: '${m['visitorteam'] ?? ''}',
+          homeId: '${m['gs_localteamid'] ?? ''}',
+          awayId: '${m['gs_visitorteamid'] ?? ''}',
+          league: [c['country'] ?? m['filegroup'], l['league'] ?? m['leaguename']].where((e) => e != null && '$e'.isNotEmpty).join(' · '),
+          status: '${m['status'] ?? ''}',
+          h: score == null ? 0 : int.parse(score[1]!),
+          a: score == null ? 0 : int.parse(score[2]!),
+        ));
+      }
+    }
+  }
+  return out.where((m) => m.id.isNotEmpty).toList();
+}
+
+class PrimaryCheck {
+  final int status;
+  final int millis;
+  final List<LiveMatch> matches;
+  final String? error;
+  const PrimaryCheck({this.status = 0, this.millis = 0, this.matches = const [], this.error});
+  bool get ok => status == 200 && error == null;
+}
+
+/// A push queued from the admin app (/push/outbox).
+class PushItem {
+  final String id, title, body, target, targetId, link, status, error, createdBy;
+  final DateTime? createdAt, sendAt, sentAt;
+  const PushItem({required this.id, required this.title, this.body = '', this.target = 'all', this.targetId = '', this.link = '', this.status = 'pending', this.error = '', this.createdBy = '', this.createdAt, this.sendAt, this.sentAt});
+  static DateTime? _t(Object? v) => v is num ? DateTime.fromMillisecondsSinceEpoch(v.toInt()) : null;
+  factory PushItem.fromJson(String id, Map j) => PushItem(
+        id: id,
+        title: '${j['title'] ?? ''}',
+        body: '${j['body'] ?? ''}',
+        target: '${j['target'] ?? 'all'}',
+        targetId: '${j['targetId'] ?? ''}',
+        link: '${j['link'] ?? ''}',
+        status: '${j['status'] ?? ''}',
+        error: '${j['error'] ?? ''}',
+        createdBy: '${j['createdBy'] ?? ''}',
+        createdAt: _t(j['createdAt']),
+        sendAt: _t(j['sendAt']),
+        sentAt: _t(j['sentAt']),
+      );
+}
+
+/// Health of the Cloudflare notifier (/notifier/status).
+class NotifierStatus {
+  final DateTime? lastRun;
+  final bool ok;
+  final bool? apiOk;
+  final int liveMatches, alerts, sent, failed, queued;
+  final String error;
+  const NotifierStatus({this.lastRun, this.ok = false, this.apiOk, this.liveMatches = 0, this.alerts = 0, this.sent = 0, this.failed = 0, this.queued = 0, this.error = ''});
+  /// Runs every minute; older than 5 minutes means it is not running.
+  bool get running => lastRun != null && DateTime.now().difference(lastRun!) < const Duration(minutes: 5);
+  static int _n(Object? v) => v is num ? v.toInt() : 0;
+  factory NotifierStatus.fromJson(Map j) => NotifierStatus(
+        lastRun: j['lastRun'] is num ? DateTime.fromMillisecondsSinceEpoch((j['lastRun'] as num).toInt()) : null,
+        ok: j['ok'] == true,
+        apiOk: j['apiOk'] is bool ? j['apiOk'] as bool : null,
+        liveMatches: _n(j['liveMatches']),
+        alerts: _n(j['alerts']),
+        sent: _n(j['sent']),
+        failed: _n(j['failed']),
+        queued: _n(j['queued']),
+        error: '${j['error'] ?? ''}',
+      );
+}
+
+class LogEntry {
+  final DateTime at;
+  final String kind, title, body, matchId, topic, error;
+  final bool ok;
+  const LogEntry({required this.at, this.kind = '', this.title = '', this.body = '', this.matchId = '', this.topic = '', this.error = '', this.ok = true});
+  factory LogEntry.fromJson(Map j) => LogEntry(
+        at: DateTime.fromMillisecondsSinceEpoch((j['at'] as num?)?.toInt() ?? 0),
+        kind: '${j['kind'] ?? ''}',
+        title: '${j['title'] ?? ''}',
+        body: '${j['body'] ?? ''}',
+        matchId: '${j['matchId'] ?? ''}',
+        topic: '${j['topic'] ?? ''}',
+        error: '${j['error'] ?? ''}',
+        ok: j['ok'] != false,
+      );
+}
+
+String dayKey(DateTime t) {
+  final u = t.toUtc();
+  return '${u.year}${'${u.month}'.padLeft(2, '0')}${'${u.day}'.padLeft(2, '0')}';
+}
+
 class SavedConfig {
   final RemoteSettings settings;
   final DateTime? updatedAt;
@@ -40,6 +149,41 @@ abstract class AdminBackend {
   Future<void> save(RemoteSettings settings);
   Future<List<String>> admins();
   Future<void> setAdmin(String uid, bool admin);
+
+  // Push notifications (sent by the notifier worker within a minute).
+  Future<void> queuePush(Map<String, dynamic> push);
+  Future<List<PushItem>> pushHistory();
+  Future<void> cancelPush(String id);
+  Future<NotifierStatus?> notifierStatus();
+  Future<List<LogEntry>> alertLog(DateTime day);
+
+  Future<PrimaryCheck> checkPrimary(String apiUrl, {http.Client? client}) async {
+    final sw = Stopwatch()..start();
+    try {
+      final r = await (client ?? http.Client()).get(Uri.parse('$apiUrl/live')).timeout(const Duration(seconds: 12));
+      sw.stop();
+      if (r.statusCode != 200) return PrimaryCheck(status: r.statusCode, millis: sw.elapsedMilliseconds);
+      return PrimaryCheck(status: 200, millis: sw.elapsedMilliseconds, matches: parseLive(jsonDecode(utf8.decode(r.bodyBytes))));
+    } catch (e) {
+      return PrimaryCheck(millis: sw.elapsedMilliseconds, error: '$e');
+    }
+  }
+
+  /// Number of teams in a competition's table (0 = no table for that key).
+  Future<int> checkTable(String apiUrl, String key, {http.Client? client}) async {
+    try {
+      final r = await (client ?? http.Client()).get(Uri.parse('$apiUrl/table/${Uri.encodeComponent(key)}')).timeout(const Duration(seconds: 12));
+      if (r.statusCode != 200) return 0;
+      final j = jsonDecode(utf8.decode(r.bodyBytes));
+      var n = 0;
+      for (final g in (j is Map ? j['groups'] as List? ?? const [] : const []).whereType<Map>()) {
+        n += (g['teams'] as List? ?? const []).length;
+      }
+      return n;
+    } catch (_) {
+      return 0;
+    }
+  }
 
   Future<FeedCheck> checkFeed(String baseUrl, String league, {http.Client? client}) async {
     final sw = Stopwatch()..start();
@@ -101,14 +245,14 @@ class FirebaseBackend extends AdminBackend {
   @override
   Future<void> signOut() => _auth.signOut();
 
-  Future<Uri> _url(String path) async {
+  Future<Uri> _url(String path, [Map<String, String> query = const {}]) async {
     final token = await _auth.currentUser?.getIdToken();
     if (token == null) throw const AdminError('Signed out. Please sign in again.');
-    return Uri.parse('$databaseUrl/$path.json').replace(queryParameters: {'auth': token});
+    return Uri.parse('$databaseUrl/$path.json').replace(queryParameters: {...query, 'auth': token});
   }
 
-  Future<Object?> _send(String method, String path, [Object? body]) async {
-    final uri = await _url(path);
+  Future<Object?> _send(String method, String path, [Object? body, Map<String, String> query = const {}]) async {
+    final uri = await _url(path, query);
     final req = http.Request(method, uri);
     if (body != null) {
       req.headers['Content-Type'] = 'application/json';
@@ -170,4 +314,36 @@ class FirebaseBackend extends AdminBackend {
 
   @override
   Future<void> setAdmin(String uid, bool admin) => admin ? _send('PUT', 'admins/$uid', true) : _send('DELETE', 'admins/$uid');
+
+  @override
+  Future<void> queuePush(Map<String, dynamic> push) => _send('POST', 'push/outbox', {
+        ...push,
+        'status': 'pending',
+        'createdAt': {'.sv': 'timestamp'},
+        'createdBy': email ?? '',
+      });
+
+  @override
+  Future<List<PushItem>> pushHistory() async {
+    final j = await _send('GET', 'push/outbox', null, {'orderBy': '"createdAt"', 'limitToLast': '40'});
+    if (j is! Map) return [];
+    return [for (final e in j.entries) if (e.value is Map) PushItem.fromJson('${e.key}', e.value as Map)]
+      ..sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+  }
+
+  @override
+  Future<void> cancelPush(String id) => _send('DELETE', 'push/outbox/$id');
+
+  @override
+  Future<NotifierStatus?> notifierStatus() async {
+    final j = await _send('GET', 'notifier/status');
+    return j is Map ? NotifierStatus.fromJson(j) : null;
+  }
+
+  @override
+  Future<List<LogEntry>> alertLog(DateTime day) async {
+    final j = await _send('GET', 'notifier/log/${dayKey(day)}', null, {'orderBy': r'"$key"', 'limitToLast': '150'});
+    if (j is! Map) return [];
+    return [for (final v in j.values) if (v is Map) LogEntry.fromJson(v)]..sort((a, b) => b.at.compareTo(a.at));
+  }
 }

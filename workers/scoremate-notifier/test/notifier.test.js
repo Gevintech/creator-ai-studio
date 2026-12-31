@@ -1,0 +1,212 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { adminTopic, diff, finalAlert, lastEventText, phase, snapshot, topicsFor } from '../src/diff.js';
+import { buildMessage, condition } from '../src/fcm.js';
+import { resetTokenCache, signJwt } from '../src/google.js';
+import { runOnce } from '../src/index.js';
+
+const match = (id, status, h = 0, a = 0, extra = {}) => ({
+  id,
+  status,
+  scoretime: `${h} - ${a}`,
+  localteam: 'Arsenal',
+  visitorteam: 'Chelsea',
+  gs_localteamid: '9259',
+  gs_visitorteamid: '9260',
+  localteamrc: '0',
+  visitorteamrc: '0',
+  ...extra,
+});
+const live = (...matches) => [{ country: 'England', leagues: [{ league: 'Premier League', key: 'EnglandPremierLeague', matches }] }];
+const step = (prev, ...matches) => diff(prev, snapshot(live(...matches)));
+
+test('phases', () => {
+  assert.equal(phase('67'), 'live');
+  assert.equal(phase('45+2'), 'live');
+  assert.equal(phase('HT'), 'ht');
+  assert.equal(phase('FT'), 'ft');
+  assert.equal(phase('Pen.'), 'ft');
+  assert.equal(phase('Postp.'), 'stopped');
+  assert.equal(phase('15:00'), 'pre');
+});
+
+test('first run only remembers the matches', () => {
+  const r = step(null, match('1', '30', 1, 0));
+  assert.deepEqual(r.alerts, []);
+  assert.ok(r.state.matches['1']);
+});
+
+test('goal, disallowed goal, red card, half-time and full-time', () => {
+  let s = step(null, match('1', '10')).state;
+  let r = step(s, match('1', '23', 1, 0));
+  assert.equal(r.alerts.length, 1);
+  assert.equal(r.alerts[0].kind, 'goal');
+  assert.equal(r.alerts[0].title, '⚽ GOAL – Arsenal!');
+  assert.equal(r.alerts[0].body, "Arsenal 1-0 Chelsea · 23'");
+  assert.equal(r.alerts[0].scorerSide, 'localteam');
+
+  r = step(r.state, match('1', '25', 0, 0));
+  assert.equal(r.alerts[0].title, '❌ Goal disallowed');
+
+  r = step(r.state, match('1', '40', 0, 0, { visitorteamrc: '1' }));
+  assert.equal(r.alerts[0].kind, 'red');
+  assert.equal(r.alerts[0].title, '🟥 Red card – Chelsea');
+
+  r = step(r.state, match('1', 'HT', 0, 0, { visitorteamrc: '1' }));
+  assert.deepEqual(r.alerts.map((a) => a.kind), ['ht']);
+  r = step(r.state, match('1', 'HT', 0, 0, { visitorteamrc: '1' }));
+  assert.deepEqual(r.alerts, [], 'no repeat while still half-time');
+
+  r = step(r.state, match('1', 'FT', 0, 0, { visitorteamrc: '1' }));
+  assert.deepEqual(r.alerts.map((a) => a.kind), ['ft']);
+  assert.equal(r.alerts[0].body, 'Arsenal 0-0 Chelsea');
+  r = step(r.state, match('1', 'FT', 0, 0, { visitorteamrc: '1' }));
+  assert.deepEqual(r.alerts, [], 'full-time is sent once');
+});
+
+test('kick-off: new match in the first minutes, or pre -> live', () => {
+  const s = step(null, match('1', '30')).state;
+  let r = step(s, match('1', '31'), match('2', '1'));
+  assert.deepEqual(r.alerts.map((a) => [a.kind, a.matchId]), [['start', '2']]);
+  r = step(r.state, match('1', '32'), match('2', '2'), match('3', '40'));
+  assert.deepEqual(r.alerts, [], 'a match first seen at 40 minutes gets no kick-off alert');
+});
+
+test('a match leaving the live list is confirmed finished after two misses', () => {
+  let r = step(null, match('1', '89', 2, 1));
+  r = step(r.state);
+  assert.deepEqual(r.needFinalCheck, []);
+  assert.ok(r.state.matches['1'], 'kept while unconfirmed');
+  r = step(r.state);
+  assert.deepEqual(r.needFinalCheck, ['1']);
+  const fa = finalAlert(r.state.matches['1'], { status: 'FT', scoretime: '2 - 1' });
+  assert.equal(fa.kind, 'ft');
+  assert.equal(fa.body, 'Arsenal 2-1 Chelsea');
+  assert.equal(finalAlert(r.state.matches['1'], { status: '90' }), null);
+  for (let i = 0; i < 10; i++) r = step(r.state);
+  assert.equal(r.state.matches['1'], undefined, 'given up after 10 misses');
+});
+
+test('scorer names and topics', () => {
+  const d = { events: [
+    { type: 'goal', team: 'localteam', player: 'B. Saka', minute: '23' },
+    { type: 'yellowcard', team: 'visitorteam', player: 'X', minute: '30' },
+    { type: 'goal', team: 'visitorteam', player: 'C. Palmer', minute: '45', extra_min: '2' },
+  ] };
+  assert.equal(lastEventText(d, ['goal'], 'localteam'), "B. Saka 23'");
+  assert.equal(lastEventText(d, ['goal'], 'visitorteam'), "C. Palmer 45+2'");
+  assert.equal(lastEventText(null, ['goal']), '');
+  const a = { kind: 'goal', matchId: '7', homeId: '1', awayId: '2' };
+  assert.deepEqual(topicsFor(a, new Set()), ['team_1_goal', 'team_2_goal', 'match_7_goal']);
+  assert.deepEqual(topicsFor(a, new Set(['7'])).at(-1), 'featured_goal');
+  assert.equal(condition(topicsFor(a, new Set(['7']))), "'team_1_goal' in topics || 'team_2_goal' in topics || 'match_7_goal' in topics || 'featured_goal' in topics");
+  assert.throws(() => condition(['bad topic!']));
+  assert.equal(adminTopic('team', '9259'), 'team_9259');
+  assert.equal(adminTopic('match', '../x'), 'match_x');
+  assert.equal(adminTopic('team', ''), null);
+  assert.equal(adminTopic('all'), 'all');
+  const m = buildMessage({ topics: ['all'], title: 't', body: 'b', data: { matchId: 5 } });
+  assert.equal(m.message.topic, 'all');
+  assert.equal(m.message.data.matchId, '5');
+  assert.equal(m.message.android.notification.channel_id, 'live_scores');
+});
+
+async function testAccount() {
+  const keys = await crypto.subtle.generateKey(
+    { name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' },
+    true,
+    ['sign', 'verify'],
+  );
+  const der = Buffer.from(await crypto.subtle.exportKey('pkcs8', keys.privateKey)).toString('base64');
+  const pem = `-----BEGIN PRIVATE KEY-----\n${der.match(/.{1,64}/g).join('\n')}\n-----END PRIVATE KEY-----\n`;
+  return { sa: { client_email: 'notifier@test.iam.gserviceaccount.com', private_key: pem, private_key_id: 'k1', project_id: 'demo' }, keys };
+}
+
+test('service-account JWT is a valid RS256 signature', async () => {
+  const { sa, keys } = await testAccount();
+  const jwt = await signJwt(sa, 1000);
+  const [h, c, s] = jwt.split('.');
+  const claims = JSON.parse(Buffer.from(c, 'base64url').toString());
+  assert.equal(claims.iss, sa.client_email);
+  assert.equal(claims.exp, 4600);
+  assert.match(claims.scope, /firebase\.messaging/);
+  const ok = await crypto.subtle.verify('RSASSA-PKCS1-v1_5', keys.publicKey, Buffer.from(s, 'base64url'), new TextEncoder().encode(`${h}.${c}`));
+  assert.ok(ok);
+});
+
+test('a full run: admin push, match alerts with scorer, status and log', async () => {
+  resetTokenCache();
+  const { sa } = await testAccount();
+  const db = {
+    config: { featured: ['1'] },
+    'notifier/state': { matches: snapshot(live(match('1', '22', 0, 0))), missing: {} },
+    'push/outbox': { p1: { status: 'pending', title: 'Derby tonight', body: 'Kick-off 8pm', target: 'all' }, p2: { status: 'pending', title: 'Later', target: 'all', sendAt: Date.now() + 3600e3 } },
+  };
+  const sent = [];
+  const patches = [];
+  const fetchImpl = async (url, init = {}) => {
+    const u = new URL(url);
+    const json = (v, status = 200) => new Response(JSON.stringify(v), { status });
+    if (u.hostname === 'oauth2.googleapis.com') return json({ access_token: 'tok', expires_in: 3600 });
+    if (u.hostname === 'fcm.googleapis.com') {
+      assert.equal(init.headers.authorization, 'Bearer tok');
+      sent.push(JSON.parse(init.body).message);
+      return json({ name: `projects/demo/messages/${sent.length}` });
+    }
+    if (u.hostname === 'api.test') {
+      if (u.pathname === '/live') return json(live(match('1', '23', 1, 0)));
+      if (u.pathname === '/match/1') return json({ events: [{ type: 'goal', team: 'localteam', player: 'B. Saka', minute: '23' }] });
+    }
+    if (u.hostname === 'db.test') {
+      assert.equal(init.headers.authorization, 'Bearer tok');
+      const path = u.pathname.replace(/^\//, '').replace(/\.json$/, '');
+      if (init.method === 'GET') return json(db[path] ?? null);
+      if (init.method === 'PUT') {
+        db[path] = JSON.parse(init.body);
+        return json(db[path]);
+      }
+      if (init.method === 'PATCH') {
+        patches.push([path, JSON.parse(init.body)]);
+        return json({});
+      }
+    }
+    throw new Error(`unexpected ${url}`);
+  };
+  const env = { FIREBASE_SERVICE_ACCOUNT: JSON.stringify(sa), RTDB_URL: 'https://db.test', API_URL: 'https://api.test', FIREBASE_PROJECT_ID: 'demo' };
+  const status = await runOnce(env, fetchImpl, Date.UTC(2026, 11, 31, 12, 30));
+  assert.equal(status.ok, true);
+  assert.equal(status.sent, 2);
+  assert.equal(status.outbox, 1, 'the scheduled push waits');
+  assert.equal(sent[0].topic, 'all');
+  assert.equal(sent[0].notification.title, 'Derby tonight');
+  const goal = sent[1];
+  assert.equal(goal.notification.title, '⚽ GOAL – Arsenal!');
+  assert.equal(goal.notification.body, "Arsenal 1-0 Chelsea · B. Saka 23'");
+  assert.match(goal.condition, /'featured_goal' in topics/);
+  assert.equal(goal.data.matchId, '1');
+  assert.deepEqual(patches[0], ['', { 'push/outbox/p1/status': 'sent', 'push/outbox/p1/sentAt': Date.UTC(2026, 11, 31, 12, 30) }]);
+  const final = patches.at(-1);
+  assert.equal(final[0], 'notifier');
+  assert.equal(final[1].status.sent, 2);
+  assert.equal(Object.keys(final[1]).filter((k) => k.startsWith('log/20261231/')).length, 2);
+  assert.equal(db['notifier/state'].matches['1'].h, 1);
+});
+
+test('alerts switched off by the admin: only admin pushes are sent', async () => {
+  resetTokenCache();
+  const { sa } = await testAccount();
+  let apiCalls = 0;
+  const fetchImpl = async (url, init = {}) => {
+    const u = new URL(url);
+    const json = (v) => new Response(JSON.stringify(v));
+    if (u.hostname === 'oauth2.googleapis.com') return json({ access_token: 'tok', expires_in: 3600 });
+    if (u.hostname === 'api.test') apiCalls++;
+    if (u.hostname === 'db.test' && init.method === 'GET') return json(u.pathname === '/config.json' ? { alertsEnabled: false } : null);
+    return json({});
+  };
+  const env = { FIREBASE_SERVICE_ACCOUNT: JSON.stringify(sa), RTDB_URL: 'https://db.test', API_URL: 'https://api.test' };
+  const status = await runOnce(env, fetchImpl);
+  assert.equal(apiCalls, 0);
+  assert.equal(status.sent, 0);
+});

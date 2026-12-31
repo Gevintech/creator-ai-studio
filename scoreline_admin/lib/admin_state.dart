@@ -15,8 +15,14 @@ class AdminState extends ChangeNotifier {
   bool loading = false;
   bool saving = false;
   String? error;
-  FeedCheck? feed;
+  FeedCheck? feed; // backup feed
   bool checkingFeed = false;
+  PrimaryCheck? primary; // main API
+  bool checkingPrimary = false;
+  NotifierStatus? notifier;
+  List<PushItem> history = [];
+  List<LogEntry> log = [];
+  bool loadingPush = false;
   List<String> adminList = [];
 
   RemoteSettings get current => RemoteSettings.fromJson(draft);
@@ -36,6 +42,78 @@ class AdminState extends ChangeNotifier {
     loading = false;
     notifyListeners();
     checkFeed();
+    checkPrimary();
+    refreshPush();
+  }
+
+  Future<void> checkPrimary() async {
+    checkingPrimary = true;
+    notifyListeners();
+    primary = await backend.checkPrimary(current.apiUrl);
+    checkingPrimary = false;
+    notifyListeners();
+  }
+
+  /// Notifier status, push history and today's alert log.
+  Future<void> refreshPush() async {
+    loadingPush = true;
+    notifyListeners();
+    try {
+      final r = await Future.wait([backend.notifierStatus(), backend.pushHistory(), backend.alertLog(DateTime.now())]);
+      notifier = r[0] as NotifierStatus?;
+      history = r[1] as List<PushItem>;
+      log = r[2] as List<LogEntry>;
+    } catch (_) {
+      // Shown as "not set up" in the panel.
+    }
+    loadingPush = false;
+    notifyListeners();
+  }
+
+  /// Queues a push for the notifier. Returns an error message, or null.
+  Future<String?> queuePush({required String title, required String body, required String target, String targetId = '', String link = '', DateTime? sendAt}) async {
+    try {
+      await backend.queuePush({
+        'title': title.trim(),
+        'body': body.trim(),
+        'target': target,
+        if (targetId.trim().isNotEmpty) 'targetId': targetId.trim(),
+        if (target == 'match' && targetId.trim().isNotEmpty) 'matchId': targetId.trim(),
+        if (link.trim().startsWith('https://')) 'link': link.trim(),
+        if (sendAt != null) 'sendAt': sendAt.millisecondsSinceEpoch,
+      });
+      await refreshPush();
+      return null;
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  Future<String?> cancelPush(String id) async {
+    try {
+      await backend.cancelPush(id);
+      await refreshPush();
+      return null;
+    } catch (e) {
+      return '$e';
+    }
+  }
+
+  /// Leagues are a list of maps in the draft; these keep it tidy.
+  List<Map<String, dynamic>> get _leagues => [for (final l in current.leagues) l.toJson()];
+
+  void addLeague(String key, String name, String country) {
+    if (_leagues.any((l) => l['key'] == key)) return;
+    set('leagues', [..._leagues, LeagueRef(key, name, country).toJson()]);
+  }
+
+  void removeLeague(String key) => set('leagues', _leagues.where((l) => l['key'] != key).toList());
+
+  void moveLeague(int from, int to) {
+    final l = _leagues;
+    final item = l.removeAt(from);
+    l.insert(to > from ? to - 1 : to, item);
+    set('leagues', l);
   }
 
   void set(String key, Object? value) {

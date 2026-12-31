@@ -1,6 +1,6 @@
-name: Build ScoreLine Admin (Android)
+name: Build ScoreMate Admin (Android)
 
-# Private admin panel for ScoreLine (package com.creatorai.admin). APK only: install it
+# Private admin panel for ScoreMate (package com.creatorai.admin). APK only: install it
 # directly on your phone; it is not for the Play Store.
 on:
   push:
@@ -81,6 +81,6 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: admin-${{ github.run_number }}
-          name: ScoreLine Admin 1.0.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
-          body: Signed ScoreLine Admin APK (package com.creatorai.admin). Install app-release.apk on your phone; do not upload it to Play.
+          name: ScoreMate Admin 1.0.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
+          body: Signed ScoreMate Admin APK (package com.creatorai.admin). Install app-release.apk on your phone; do not upload it to Play.
           files: scoreline_admin/build/app/outputs/flutter-apk/app-release.apk

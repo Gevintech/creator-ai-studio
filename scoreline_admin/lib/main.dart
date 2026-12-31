@@ -18,7 +18,7 @@ class AdminApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'ScoreLine Admin',
+      title: 'ScoreMate Admin',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       home: Gate(backend: backend),

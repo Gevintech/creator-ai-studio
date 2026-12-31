@@ -2,7 +2,7 @@
 """Prepares the generated Android project for Google Play.
 
 Run from the scoreline_admin/ folder after `flutter create --platforms android .`:
-  - sets the app name shown on the phone to "ScoreLine Admin"
+  - sets the app name shown on the phone to "ScoreMate Admin"
   - sets the Play Store application id
   - adds the INTERNET permission to release builds
   - signs release builds with android/key.properties when it exists
@@ -11,7 +11,7 @@ import pathlib
 import re
 import sys
 
-APP_LABEL = "ScoreLine Admin"
+APP_LABEL = "ScoreMate Admin"
 APPLICATION_ID = "com.creatorai.admin"
 
 root = pathlib.Path(__file__).resolve().parent.parent

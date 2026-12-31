@@ -1,5 +1,5 @@
 name: scoreline_admin
-description: "ScoreLine Admin - control panel for the ScoreLine app."
+description: "ScoreMate Admin - control panel for the ScoreMate app."
 publish_to: "none"
 
 version: 1.0.0+1

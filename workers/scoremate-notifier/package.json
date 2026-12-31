@@ -1,0 +1,11 @@
+{
+  "name": "scoremate-notifier",
+  "private": true,
+  "type": "module",
+  "description": "Sends ScoreMate match alerts (goals, red cards, kick-off, half-time, full-time) and admin pushes through Firebase Cloud Messaging.",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev --test-scheduled"
+  }
+}

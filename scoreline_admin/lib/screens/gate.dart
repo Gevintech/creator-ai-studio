@@ -119,7 +119,7 @@ class _SignInScreenState extends State<SignInScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               const Icon(Icons.admin_panel_settings_rounded, size: 56, color: C.lime),
               const SizedBox(height: 12),
-              const Text('ScoreLine Admin', textAlign: TextAlign.center, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+              const Text('ScoreMate Admin', textAlign: TextAlign.center, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
               const SizedBox(height: 6),
               const Text('Sign in with your Firebase admin account', textAlign: TextAlign.center, style: TextStyle(color: C.muted)),
               const SizedBox(height: 28),
