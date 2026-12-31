@@ -67,8 +67,8 @@ if 'android.intent.action.SENDTO' not in manifest:
 manifest_path.write_text(manifest)
 print("Manifest patched")
 
-# Google Mobile Ads needs Android 6.0 (API 23) or newer.
-MIN_SDK = 23
+# google_mobile_ads 9 needs Android 7.0 (API 24) or newer.
+MIN_SDK = 24
 # ---------- app/build.gradle(.kts) ----------
 kts = android / "app" / "build.gradle.kts"
 groovy = android / "app" / "build.gradle"
