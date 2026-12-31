@@ -1,58 +1,70 @@
 /// Settings the admin app writes to Firebase (Realtime Database, path /config) and
-/// ScoreLine reads on launch. The same file is in scoreline/ and scoreline_admin/:
+/// ScoreMate reads on launch. The same file is in scoreline/ and scoreline_admin/:
 /// keep both copies identical.
 library;
 
+/// Main football API (live, match details, tables, teams, players, news).
+const defaultApiUrl = 'https://apifootball.gevintechsolutions.workers.dev';
+
+/// Backup live-scores feed, used when the main API fails, and for today's
+/// upcoming and finished games (the main /live only lists games in play).
 const defaultScoresUrl = 'https://live-scores.gevintechsolutions.workers.dev';
 
-/// Leagues the scores endpoint accepts, with display names.
-const allLeagues = <String, String>{
-  'all': 'All leagues',
-  'eng.1': 'Premier League',
-  'eng.2': 'Championship',
-  'esp.1': 'La Liga',
-  'ita.1': 'Serie A',
-  'ger.1': 'Bundesliga',
-  'fra.1': 'Ligue 1',
-  'ned.1': 'Eredivisie',
-  'por.1': 'Primeira Liga',
-  'tur.1': 'Süper Lig',
-  'ksa.1': 'Saudi Pro League',
-  'usa.1': 'MLS',
-  'mex.1': 'Liga MX',
-  'bra.1': 'Brasileirão',
-  'arg.1': 'Liga Profesional',
-  'uefa.champions': 'Champions League',
-  'uefa.europa': 'Europa League',
-};
+/// A competition with a standings table on the main API.
+class LeagueRef {
+  final String key; // e.g. EnglandPremierLeague
+  final String name;
+  final String country;
+  const LeagueRef(this.key, this.name, this.country);
 
-const leagueCountry = <String, String>{
-  'eng.1': 'England',
-  'eng.2': 'England',
-  'esp.1': 'Spain',
-  'ita.1': 'Italy',
-  'ger.1': 'Germany',
-  'fra.1': 'France',
-  'ned.1': 'Netherlands',
-  'por.1': 'Portugal',
-  'tur.1': 'Turkey',
-  'ksa.1': 'Saudi Arabia',
-  'usa.1': 'USA',
-  'mex.1': 'Mexico',
-  'bra.1': 'Brazil',
-  'arg.1': 'Argentina',
-  'uefa.champions': 'Europe',
-  'uefa.europa': 'Europe',
-};
+  static LeagueRef? fromJson(Object? v) {
+    if (v is! Map) return null;
+    final key = '${v['key'] ?? ''}'.trim();
+    if (!RegExp(r'^[A-Za-z0-9]{3,80}$').hasMatch(key)) return null;
+    final name = '${v['name'] ?? ''}'.trim();
+    return LeagueRef(key, name.isEmpty ? key : name, '${v['country'] ?? ''}'.trim());
+  }
+
+  Map<String, dynamic> toJson() => {'key': key, 'name': name, 'country': country};
+}
+
+const defaultLeagues = <LeagueRef>[
+  LeagueRef('EnglandPremierLeague', 'Premier League', 'England'),
+  LeagueRef('EurocupsUEFAChampionsLeague', 'Champions League', 'Europe'),
+  LeagueRef('SpainPrimeraDivision', 'La Liga', 'Spain'),
+  LeagueRef('ItalySerieA', 'Serie A', 'Italy'),
+  LeagueRef('GermanyBundesliga', 'Bundesliga', 'Germany'),
+  LeagueRef('FranceLigue1', 'Ligue 1', 'France'),
+  LeagueRef('EurocupsUEFAEuropaLeague', 'Europa League', 'Europe'),
+  LeagueRef('EnglandChampionship', 'Championship', 'England'),
+  LeagueRef('NetherlandsEredivisie', 'Eredivisie', 'Netherlands'),
+  LeagueRef('PortugalPrimeiraLiga', 'Primeira Liga', 'Portugal'),
+  LeagueRef('TurkeySuperLig', 'Süper Lig', 'Turkey'),
+  LeagueRef('SaudiArabiaProLeague', 'Saudi Pro League', 'Saudi Arabia'),
+  LeagueRef('BrazilSerieA', 'Brasileirão', 'Brazil'),
+  LeagueRef('MexicoLigaMX', 'Liga MX', 'Mexico'),
+  LeagueRef('EgyptPremierLeague', 'Egyptian Premier League', 'Egypt'),
+  LeagueRef('TanzaniaLigikuuBara', 'Ligi Kuu Bara', 'Tanzania'),
+];
 
 bool _b(Object? v, bool d) => v is bool ? v : d;
 int _i(Object? v, int d) => v is num ? v.toInt() : int.tryParse('$v') ?? d;
 String _s(Object? v, String d) => v is String ? v : d;
-List<String> _l(Object? v, List<String> d) {
-  if (v is List) return v.whereType<String>().toList();
+List<Object?> _raw(Object? v) {
+  if (v is List) return v;
   // Realtime Database turns some arrays into maps keyed "0", "1", ...
-  if (v is Map) return v.values.whereType<String>().toList();
-  return d;
+  if (v is Map) {
+    final keys = v.keys.map((k) => '$k').toList()..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
+    return [for (final k in keys) v[k] ?? v[int.tryParse(k)]];
+  }
+  return const [];
+}
+
+List<String> _l(Object? v, List<String> d) => v == null ? d : _raw(v).whereType<String>().toList();
+String _url(Object? v, String d) {
+  final s = _s(v, d).trim();
+  final clean = s.endsWith('/') ? s.substring(0, s.length - 1) : s;
+  return clean.startsWith('https://') ? clean : d;
 }
 
 Map<String, dynamic> _m(Object? v) => v is Map ? v.map((k, val) => MapEntry('$k', val)) : <String, dynamic>{};
@@ -76,13 +88,19 @@ class Announcement {
 }
 
 class RemoteSettings {
-  // Scores
-  final String scoresUrl;
+  // Data sources
+  final String apiUrl;
+  final String scoresUrl; // backup feed
+  final bool backupEnabled;
   final int pollSeconds;
-  final List<String> leagues; // slugs shown on the Leagues tab
-  final String defaultLeague;
+  final List<LeagueRef> leagues; // tables on the Leagues tab, also shown first on Matches
   final List<String> featured; // game ids pinned to the top
   final List<String> hidden; // game ids never shown
+
+  // Content
+  final bool newsEnabled;
+  final bool playersEnabled;
+  final bool alertsEnabled; // match alerts (push notifications)
 
   // Ads
   final bool adsEnabled;
@@ -107,15 +125,16 @@ class RemoteSettings {
   final String shareText;
 
   const RemoteSettings({
+    this.apiUrl = defaultApiUrl,
     this.scoresUrl = defaultScoresUrl,
+    this.backupEnabled = true,
     this.pollSeconds = 20,
-    this.leagues = const [
-      'eng.1', 'esp.1', 'ita.1', 'ger.1', 'fra.1', 'uefa.champions', 'uefa.europa', 'eng.2', 'ned.1', 'por.1',
-      'tur.1', 'ksa.1', 'usa.1', 'mex.1', 'bra.1', 'arg.1',
-    ],
-    this.defaultLeague = 'all',
+    this.leagues = defaultLeagues,
     this.featured = const [],
     this.hidden = const [],
+    this.newsEnabled = true,
+    this.playersEnabled = true,
+    this.alertsEnabled = true,
     this.adsEnabled = true,
     this.bannersEnabled = true,
     this.interstitialEnabled = true,
@@ -125,42 +144,50 @@ class RemoteSettings {
     this.bannerUnit = 'ca-app-pub-3940256099942544/6300978111',
     this.interstitialUnit = 'ca-app-pub-3940256099942544/1033173712',
     this.maintenance = false,
-    this.maintenanceMessage = "We're updating ScoreLine. Please check back shortly.",
+    this.maintenanceMessage = "We're updating ScoreMate. Please check back shortly.",
     this.minVersionCode = 0,
-    this.updateMessage = 'A new version of ScoreLine is available. Please update to continue.',
+    this.updateMessage = 'A new version of ScoreMate is available. Please update to continue.',
     this.announcement = const Announcement(),
     this.supportEmail = 'Gevintechsolutions@gmail.com',
     this.privacyUrl = '',
-    this.shareText = 'Follow live football scores with ScoreLine',
+    this.shareText = 'Follow live football scores with ScoreMate',
   });
 
   static const defaults = RemoteSettings();
 
-  /// The endpoint refuses nothing faster than 15 s; never poll quicker than that.
+  /// Never poll faster than every 15 s.
   int get safePollSeconds => pollSeconds < 15 ? 15 : pollSeconds;
 
   factory RemoteSettings.fromJson(Object? raw) {
     final j = _m(raw);
     const d = defaults;
-    final url = _s(j['scoresUrl'], d.scoresUrl).trim();
-    final league = _s(j['defaultLeague'], d.defaultLeague);
+    final leagues = j.containsKey('leagues')
+        ? _raw(j['leagues']).map(LeagueRef.fromJson).whereType<LeagueRef>().toList()
+        : d.leagues;
+    String unit(String k, String def) {
+      final v = _s(j[k], def).trim();
+      return v.isEmpty ? def : v;
+    }
+
     return RemoteSettings(
-      scoresUrl: url.startsWith('https://') ? url : d.scoresUrl,
-      pollSeconds: _i(j['pollSeconds'], d.pollSeconds),
-      leagues: _l(j['leagues'], d.leagues).where(allLeagues.containsKey).where((s) => s != 'all').toList(),
-      defaultLeague: allLeagues.containsKey(league) ? league : 'all',
+      apiUrl: _url(j['apiUrl'], d.apiUrl),
+      scoresUrl: _url(j['scoresUrl'], d.scoresUrl),
+      backupEnabled: _b(j['backupEnabled'], d.backupEnabled),
+      pollSeconds: _i(j['pollSeconds'], d.pollSeconds).clamp(15, 300),
+      leagues: leagues,
       featured: _l(j['featured'], d.featured),
       hidden: _l(j['hidden'], d.hidden),
+      newsEnabled: _b(j['newsEnabled'], d.newsEnabled),
+      playersEnabled: _b(j['playersEnabled'], d.playersEnabled),
+      alertsEnabled: _b(j['alertsEnabled'], d.alertsEnabled),
       adsEnabled: _b(j['adsEnabled'], d.adsEnabled),
       bannersEnabled: _b(j['bannersEnabled'], d.bannersEnabled),
       interstitialEnabled: _b(j['interstitialEnabled'], d.interstitialEnabled),
       interstitialEvery: _i(j['interstitialEvery'], d.interstitialEvery).clamp(2, 50),
       interstitialGapMinutes: _i(j['interstitialGapMinutes'], d.interstitialGapMinutes).clamp(1, 120),
-      bannerEveryGroups: _i(j['bannerEveryGroups'], d.bannerEveryGroups).clamp(2, 50),
-      bannerUnit: _s(j['bannerUnit'], d.bannerUnit).trim().isEmpty ? d.bannerUnit : _s(j['bannerUnit'], d.bannerUnit).trim(),
-      interstitialUnit: _s(j['interstitialUnit'], d.interstitialUnit).trim().isEmpty
-          ? d.interstitialUnit
-          : _s(j['interstitialUnit'], d.interstitialUnit).trim(),
+      bannerEveryGroups: _i(j['bannerEveryGroups'], d.bannerEveryGroups).clamp(1, 50),
+      bannerUnit: unit('bannerUnit', d.bannerUnit),
+      interstitialUnit: unit('interstitialUnit', d.interstitialUnit),
       maintenance: _b(j['maintenance'], d.maintenance),
       maintenanceMessage: _s(j['maintenanceMessage'], d.maintenanceMessage),
       minVersionCode: _i(j['minVersionCode'], d.minVersionCode),
@@ -173,12 +200,16 @@ class RemoteSettings {
   }
 
   Map<String, dynamic> toJson() => {
+        'apiUrl': apiUrl,
         'scoresUrl': scoresUrl,
+        'backupEnabled': backupEnabled,
         'pollSeconds': pollSeconds,
-        'leagues': leagues,
-        'defaultLeague': defaultLeague,
+        'leagues': [for (final l in leagues) l.toJson()],
         'featured': featured,
         'hidden': hidden,
+        'newsEnabled': newsEnabled,
+        'playersEnabled': playersEnabled,
+        'alertsEnabled': alertsEnabled,
         'adsEnabled': adsEnabled,
         'bannersEnabled': bannersEnabled,
         'interstitialEnabled': interstitialEnabled,

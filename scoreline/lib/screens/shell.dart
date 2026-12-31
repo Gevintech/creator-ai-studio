@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -8,8 +10,10 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'following_screen.dart';
 import 'leagues_screen.dart';
+import 'match_screen.dart';
 import 'matches_screen.dart';
 import 'more_screen.dart';
+import 'news_screen.dart';
 
 /// Starts the score poller, stops it in the background, and shows the maintenance
 /// or update screen when the admin turns those on.
@@ -20,17 +24,27 @@ class Shell extends StatefulWidget {
 }
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
+  StreamSubscription<String>? _taps;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) AppScope.read(context).resume();
+      if (!mounted) return;
+      final s = AppScope.read(context);
+      s.resume();
+      // A tapped alert opens its match, also when it launched the app.
+      _taps = s.openMatchRequests.listen((id) {
+        if (mounted) openGameById(context, id);
+      });
+      s.startPush();
     });
   }
 
   @override
   void dispose() {
+    _taps?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -91,30 +105,33 @@ class BlockScreen extends StatelessWidget {
   }
 }
 
-/// Four tabs with the floating bottom bar from the design.
+/// Tabs with the floating bottom bar from the design. News can be switched off
+/// by the admin.
 class _Tabs extends StatelessWidget {
   const _Tabs();
-
-  static const _tabs = [
-    (Icons.sports_soccer_rounded, 'Matches'),
-    (Icons.emoji_events_rounded, 'Leagues'),
-    (Icons.star_rounded, 'Following'),
-    (Icons.more_horiz_rounded, 'More'),
-  ];
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
+    final news = s.settings.newsEnabled;
+    final tabs = [
+      (Icons.sports_soccer_rounded, 'Matches', const MatchesScreen()),
+      (Icons.emoji_events_rounded, 'Leagues', const LeaguesScreen()),
+      if (news) (Icons.newspaper_rounded, 'News', const NewsScreen()),
+      (Icons.star_rounded, 'Following', const FollowingScreen()),
+      (Icons.more_horiz_rounded, 'More', const MoreScreen()),
+    ];
+    final index = s.tab.clamp(0, tabs.length - 1);
     return PopScope(
-      canPop: s.tab == 0,
+      canPop: index == 0,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) s.setTab(0);
       },
       child: Scaffold(
         extendBody: true,
         body: IndexedStack(
-          index: s.tab,
-          children: const [MatchesScreen(), LeaguesScreen(), FollowingScreen(), MoreScreen()],
+          index: index,
+          children: [for (final t in tabs) t.$3],
         ),
         bottomNavigationBar: SafeArea(
           minimum: const EdgeInsets.fromLTRB(16, 0, 16, 14),
@@ -128,20 +145,20 @@ class _Tabs extends StatelessWidget {
             child: Material(
               type: MaterialType.transparency,
               child: Row(children: [
-                for (var i = 0; i < _tabs.length; i++)
+                for (var i = 0; i < tabs.length; i++)
                   Expanded(
                     child: InkWell(
                       borderRadius: BorderRadius.circular(20),
                       onTap: () => s.setTab(i),
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(_tabs[i].$1, size: 23, color: s.tab == i ? C.accent : C.navIdle),
+                        Icon(tabs[i].$1, size: 23, color: index == i ? C.accent : C.navIdle),
                         const SizedBox(height: 3),
                         Text(
-                          _tabs[i].$2,
+                          tabs[i].$2,
                           style: TextStyle(
                             fontSize: 10.5,
-                            fontWeight: s.tab == i ? FontWeight.w700 : FontWeight.w500,
-                            color: s.tab == i ? C.accent : C.navIdle,
+                            fontWeight: index == i ? FontWeight.w700 : FontWeight.w500,
+                            color: index == i ? C.accent : C.navIdle,
                           ),
                         ),
                       ]),

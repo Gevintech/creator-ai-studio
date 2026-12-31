@@ -2,7 +2,8 @@
 """Prepares the generated Android project for Google Play.
 
 Run from the scoreline/ folder after `flutter create --platforms android .`:
-  - sets the app name shown on the phone to "ScoreLine"
+  - sets the app name shown on the phone to "ScoreMate"
+  - adds notification permission, the status-bar icon and the default alert channel
   - adds the AdMob application id
   - sets the Play Store application id
   - adds the INTERNET permission to release builds
@@ -12,7 +13,7 @@ import pathlib
 import re
 import sys
 
-APP_LABEL = "ScoreLine"
+APP_LABEL = "ScoreMate"
 # Google's test AdMob app id. Replace with your own (ca-app-pub-...~...) before earning.
 ADMOB_APP_ID = "ca-app-pub-3940256099942544~3347511713"
 APPLICATION_ID = "com.creatorai.pro"
@@ -39,6 +40,45 @@ if "com.google.android.gms.ads.APPLICATION_ID" not in manifest:
         f'    <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="{ADMOB_APP_ID}"/>\n    </application>',
         1,
     )
+if "android.permission.POST_NOTIFICATIONS" not in manifest:
+    manifest = re.sub(
+        r"(<manifest[^>]*>)",
+        r'\1\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>',
+        manifest,
+        count=1,
+    )
+# Match alerts from Firebase Cloud Messaging: small monochrome icon, lime accent and
+# the channel the notifier worker targets.
+if "default_notification_channel_id" not in manifest:
+    manifest = manifest.replace(
+        "</application>",
+        '    <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="live_scores"/>\n'
+        '        <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_scoremate"/>\n'
+        '        <meta-data android:name="com.google.firebase.messaging.default_notification_color" android:resource="@color/scoremate_accent"/>\n'
+        "    </application>",
+        1,
+    )
+res = android / "app" / "src" / "main" / "res"
+(res / "drawable").mkdir(parents=True, exist_ok=True)
+(res / "values").mkdir(parents=True, exist_ok=True)
+(res / "raw").mkdir(parents=True, exist_ok=True)
+# A football: white disc with a pentagon cut out (status-bar icons must be one colour).
+(res / "drawable" / "ic_stat_scoremate.xml").write_text(
+    '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" '
+    'android:viewportWidth="24" android:viewportHeight="24">\n'
+    '  <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd" '
+    'android:pathData="M12,2A10,10 0,1 1,11.99 2Z M12,7.2L16.2,10.25L14.6,15.2L9.4,15.2L7.8,10.25Z"/>\n'
+    '  <path android:fillColor="#FFFFFFFF" android:pathData="M11.3,2.6h1.4v4.4h-1.4z M2.9,9.4l0.4,-1.3l4.2,1.4l-0.4,1.3z M20.7,8.1l0.4,1.3l-4.2,1.4l-0.4,-1.3z"/>\n'
+    "</vector>\n"
+)
+(res / "values" / "scoremate_colors.xml").write_text(
+    '<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="scoremate_accent">#C6FF3D</color>\n</resources>\n'
+)
+# Keep the icon in release builds (the app also refers to it by name at run time).
+(res / "raw" / "keep_scoremate.xml").write_text(
+    '<?xml version="1.0" encoding="utf-8"?>\n<resources xmlns:tools="http://schemas.android.com/tools" '
+    'tools:keep="@drawable/ic_stat_scoremate,@color/scoremate_accent"/>\n'
+)
 # Lets url_launcher open the email app (Contact support) on Android 11+.
 if 'android.intent.action.SENDTO' not in manifest:
     q = ('\n        <intent>\n            <action android:name="android.intent.action.SENDTO"/>\n            <data android:scheme="mailto"/>\n        </intent>'
@@ -145,7 +185,7 @@ else:
 # Flutter/AGP this checker can crash inside third-party plugin sources
 # (e.g. firebase_core in the earlier app), failing the release even though the app compiles.
 # The app's own code is checked by `flutter analyze` and tests in CI.
-LINT_MARKER = "scoreline: skip lintVital"
+LINT_MARKER = "scoremate: skip lintVital"
 LINT_BLOCK = (
     f"\n// {LINT_MARKER}\n"
     "allprojects {\n"

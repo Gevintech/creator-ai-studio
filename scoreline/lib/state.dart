@@ -1,37 +1,106 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'models.dart';
 import 'remote_settings.dart';
 import 'services/ads.dart';
+import 'services/football_api.dart';
+import 'services/push.dart';
 import 'services/remote.dart';
 import 'services/scores.dart';
 import 'theme.dart';
 
-/// The app's single state: live scores, admin settings and what the user follows.
-/// Nothing leaves the phone; there is no account.
+/// A followed team. [id] is the main API's team id; teams seen only in the backup
+/// feed have no id and are matched by name (no alerts for those).
+class FollowedTeam {
+  final String id;
+  final String name;
+  const FollowedTeam(this.id, this.name);
+  String get key => id.isNotEmpty ? id : 'n:${name.toLowerCase()}';
+  Map<String, String> toJson() => {'id': id, 'name': name};
+}
+
+/// The app's single state: live scores, admin settings, what the user follows and
+/// their alert choices. Nothing leaves the phone except push topic subscriptions;
+/// there is no account.
 class AppState extends ChangeNotifier {
-  AppState({ScoresController? scores, Remote? remote})
+  AppState({ScoresController? scores, Remote? remote, PushService? push, FootballApi? api})
       : scores = scores ?? ScoresController(),
-        remote = remote ?? Remote() {
+        remote = remote ?? Remote(),
+        push = push ?? NoPush(),
+        api = api ?? FootballApi.instance {
     this.scores.addListener(notifyListeners);
     this.remote.addListener(_applySettings);
   }
 
   final ScoresController scores;
   final Remote remote;
-  final Set<String> followedTeams = {};
+  final PushService push;
+  final FootballApi api;
+
+  final Map<String, FollowedTeam> _teams = {};
+  final Map<String, DateTime> _matchAlerts = {}; // match id -> when the bell was set
+  final Set<AlertKind> alertKinds = {...AlertKind.values};
+  bool newsAlerts = true;
+  bool featuredAlerts = true;
+  bool pushAllowed = false;
+  bool askedPushPermission = false;
+
   String dismissedAnnouncement = '';
   int tab = 0;
   ThemeChoice themeChoice = ThemeChoice.system;
   Brightness platformBrightness = Brightness.dark;
   SharedPreferences? _prefs;
+  Set<String> _subscribed = {};
+  Future<void>? _syncing;
+  bool _syncAgain = false;
+
+  /// Tapped notifications that should open a match.
+  final _openMatch = StreamController<String>.broadcast();
+  Stream<String> get openMatchRequests => _openMatch.stream;
+  StreamSubscription<PushTap>? _tapSub;
 
   RemoteSettings get settings => remote.settings;
+  List<FollowedTeam> get followedTeams => _teams.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+  Set<String> get alertMatches => _matchAlerts.keys.toSet();
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     _prefs = p;
-    followedTeams.addAll(p.getStringList('teams') ?? const []);
+    try {
+      final raw = jsonDecode(p.getString('teams_v2') ?? '[]');
+      for (final t in raw as List) {
+        final f = FollowedTeam('${t['id'] ?? ''}', '${t['name'] ?? ''}');
+        if (f.name.isNotEmpty) _teams[f.key] = f;
+      }
+    } catch (_) {}
+    // Teams followed in version 2 (names only).
+    for (final name in p.getStringList('teams') ?? const <String>[]) {
+      final f = FollowedTeam('', name);
+      _teams.putIfAbsent(f.key, () => f);
+    }
+    try {
+      final raw = jsonDecode(p.getString('match_alerts') ?? '{}') as Map;
+      final now = DateTime.now();
+      raw.forEach((k, v) {
+        final at = DateTime.tryParse('$v');
+        // Bells expire after two days: the match is long over.
+        if (at != null && now.difference(at) < const Duration(days: 2)) _matchAlerts['$k'] = at;
+      });
+    } catch (_) {}
+    final kinds = p.getStringList('alert_kinds');
+    if (kinds != null) {
+      alertKinds
+        ..clear()
+        ..addAll(AlertKind.values.where((k) => kinds.contains(k.name)));
+    }
+    newsAlerts = p.getBool('news_alerts') ?? true;
+    featuredAlerts = p.getBool('featured_alerts') ?? true;
+    askedPushPermission = p.getBool('asked_push') ?? false;
+    _subscribed = (p.getStringList('push_topics') ?? const []).toSet();
     dismissedAnnouncement = p.getString('dismissed_announcement') ?? '';
     themeChoice = ThemeChoice.values.asNameMap()[p.getString('theme')] ?? ThemeChoice.system;
     platformBrightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
@@ -40,15 +109,24 @@ class AppState extends ChangeNotifier {
     _applySettings(initial: true);
   }
 
+  /// Starts push: listens for taps and brings topic subscriptions up to date.
+  Future<void> startPush() async {
+    final ok = await push.init();
+    if (!ok) return;
+    _tapSub ??= push.taps.listen((t) {
+      if (t.matchId.isNotEmpty) _openMatch.add(t.matchId);
+    });
+    pushAllowed = await push.permitted;
+    notifyListeners();
+    syncTopics();
+  }
+
   void _applySettings({bool initial = false}) {
     final s = remote.settings;
     Ads.settings = s;
-    scores.configure(base: s.scoresUrl, pollSeconds: s.safePollSeconds);
-    if (initial) {
-      scores.setLeague(s.defaultLeague);
-    } else if (scores.league != 'all' && !s.leagues.contains(scores.league)) {
-      scores.setLeague(s.defaultLeague); // admin removed the league being viewed
-    }
+    api.base = s.apiUrl;
+    scores.configure(api: s.apiUrl, backup: s.scoresUrl, backupEnabled: s.backupEnabled, pollSeconds: s.safePollSeconds);
+    if (!initial) syncTopics();
     notifyListeners();
   }
 
@@ -59,6 +137,8 @@ class AppState extends ChangeNotifier {
   }
 
   void pause() => scores.stop();
+
+  // ---------- theme ----------
 
   /// True when the white theme is showing.
   bool get isLight => switch (themeChoice) {
@@ -89,13 +169,142 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  bool follows(String team) => followedTeams.contains(team);
+  // ---------- following ----------
 
-  void toggleTeam(String team) {
-    if (!followedTeams.remove(team)) followedTeams.add(team);
-    _prefs?.setStringList('teams', followedTeams.toList()..sort());
+  bool followsTeam(String id, String name) =>
+      (id.isNotEmpty && _teams.containsKey(id)) || _teams.containsKey('n:${name.toLowerCase()}') ||
+      (id.isEmpty && _teams.values.any((t) => t.name.toLowerCase() == name.toLowerCase()));
+
+  bool followsGame(Game g) => followsTeam(g.homeId, g.home) || followsTeam(g.awayId, g.away);
+
+  /// Follows or unfollows. Returns true when now following.
+  bool toggleTeam(String id, String name) {
+    final f = FollowedTeam(id, name);
+    bool now;
+    if (followsTeam(id, name)) {
+      _teams.remove(f.key);
+      _teams.remove('n:${name.toLowerCase()}');
+      now = false;
+    } else {
+      _teams[f.key] = f;
+      now = true;
+    }
+    _prefs?.setString('teams_v2', jsonEncode([for (final t in _teams.values) t.toJson()]));
+    _prefs?.remove('teams');
     notifyListeners();
+    syncTopics();
+    return now;
   }
+
+  bool hasMatchAlert(String id) => _matchAlerts.containsKey(id);
+
+  bool toggleMatchAlert(String id) {
+    final on = !_matchAlerts.containsKey(id);
+    on ? _matchAlerts[id] = DateTime.now() : _matchAlerts.remove(id);
+    _prefs?.setString('match_alerts', jsonEncode(_matchAlerts.map((k, v) => MapEntry(k, v.toIso8601String()))));
+    notifyListeners();
+    syncTopics();
+    return on;
+  }
+
+  // ---------- alerts ----------
+
+  void setAlertKind(AlertKind k, bool on) {
+    on ? alertKinds.add(k) : alertKinds.remove(k);
+    _prefs?.setStringList('alert_kinds', [for (final k in alertKinds) k.name]);
+    notifyListeners();
+    syncTopics();
+  }
+
+  void setNewsAlerts(bool on) {
+    newsAlerts = on;
+    _prefs?.setBool('news_alerts', on);
+    notifyListeners();
+    syncTopics();
+  }
+
+  void setFeaturedAlerts(bool on) {
+    featuredAlerts = on;
+    _prefs?.setBool('featured_alerts', on);
+    notifyListeners();
+    syncTopics();
+  }
+
+  /// Asks for notification permission once, the first time the user turns on an
+  /// alert. Returns whether alerts can be shown.
+  Future<bool> ensurePushPermission({bool force = false}) async {
+    if (pushAllowed) return true;
+    if (askedPushPermission && !force) return false;
+    askedPushPermission = true;
+    _prefs?.setBool('asked_push', true);
+    pushAllowed = await push.requestPermission();
+    notifyListeners();
+    if (pushAllowed) syncTopics();
+    return pushAllowed;
+  }
+
+  /// The FCM topics this phone should be subscribed to right now.
+  Set<String> desiredTopics() {
+    if (!settings.alertsEnabled) return {};
+    final out = <String>{Topics.all};
+    if (newsAlerts) out.add(Topics.news);
+    for (final t in _teams.values) {
+      if (t.id.isEmpty) continue;
+      out.add(Topics.team(t.id));
+      for (final k in alertKinds) {
+        out.add(Topics.teamKind(t.id, k));
+      }
+    }
+    for (final id in _matchAlerts.keys) {
+      out.add(Topics.match(id));
+      for (final k in alertKinds) {
+        out.add(Topics.matchKind(id, k));
+      }
+    }
+    if (featuredAlerts) {
+      for (final k in alertKinds) {
+        out.add(Topics.featured(k));
+      }
+    }
+    return out.where(Topics.valid).toSet();
+  }
+
+  /// Subscribes/unsubscribes topics so they match [desiredTopics]. Calls made while
+  /// a sync is running are merged into one more pass.
+  Future<void> syncTopics() {
+    if (_syncing != null) {
+      _syncAgain = true;
+      return _syncing!;
+    }
+    return _syncing = _sync().whenComplete(() {
+      _syncing = null;
+      if (_syncAgain) {
+        _syncAgain = false;
+        syncTopics();
+      }
+    });
+  }
+
+  Future<void> _sync() async {
+    final want = desiredTopics();
+    final add = want.difference(_subscribed), drop = _subscribed.difference(want);
+    for (final t in drop) {
+      try {
+        await push.unsubscribe(t);
+        _subscribed.remove(t);
+      } catch (_) {}
+    }
+    for (final t in add) {
+      try {
+        await push.subscribe(t);
+        _subscribed.add(t);
+      } catch (_) {}
+    }
+    await _prefs?.setStringList('push_topics', _subscribed.toList()..sort());
+  }
+
+  @visibleForTesting
+  Set<String> get subscribedTopics => {..._subscribed};
 
   void dismissAnnouncement(String id) {
     dismissedAnnouncement = id;
@@ -105,6 +314,8 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _tapSub?.cancel();
+    _openMatch.close();
     scores.dispose();
     super.dispose();
   }

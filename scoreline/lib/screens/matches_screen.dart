@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../config.dart';
 import '../models.dart';
 import '../remote_settings.dart';
 import '../services/ads.dart';
@@ -12,11 +11,6 @@ import 'match_screen.dart';
 import 'shell.dart';
 
 enum MatchFilter { all, live, favorites, upcoming, finished }
-
-void openGame(BuildContext context, Game g) {
-  Ads.onMatchOpened();
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => MatchScreen(gameId: g.id, initial: g)));
-}
 
 class MatchesScreen extends StatefulWidget {
   const MatchesScreen({super.key});
@@ -39,7 +33,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
     final ok = switch (_filter) {
       MatchFilter.all => true,
       MatchFilter.live => g.isLive,
-      MatchFilter.favorites => s.follows(g.home) || s.follows(g.away),
+      MatchFilter.favorites => s.followsGame(g) || s.hasMatchAlert(g.id),
       MatchFilter.upcoming => g.state == GameState.pre,
       MatchFilter.finished => g.state == GameState.post,
     };
@@ -70,11 +64,17 @@ class _MatchesScreenState extends State<MatchesScreen> {
     int rank(List<Game> l) => l.any((g) => g.isLive) ? 0 : (l.any((g) => g.state == GameState.pre) ? 1 : 2);
     final followed = <String>{
       for (final e in entries)
-        if (e.value.any((g) => s.follows(g.home) || s.follows(g.away))) e.key,
+        if (e.value.any(s.followsGame)) e.key,
     };
+    // Followed teams first, then the admin's competition order, then live, upcoming, finished.
+    final order = {for (var i = 0; i < settings.leagues.length; i++) settings.leagues[i].key: i};
+    int pos(List<Game> l) => order[l.first.leagueKey] ?? 999;
     entries.sort((a, b) {
       final fa = followed.contains(a.key) ? 0 : 1, fb = followed.contains(b.key) ? 0 : 1;
-      return fa != fb ? fa - fb : rank(a.value) - rank(b.value);
+      if (fa != fb) return fa - fb;
+      final ra = rank(a.value), rb = rank(b.value);
+      if (ra != rb) return ra - rb;
+      return pos(a.value) - pos(b.value);
     });
     final liveCount = all.where((g) => g.isLive).length;
 
@@ -128,17 +128,19 @@ class _MatchesScreenState extends State<MatchesScreen> {
         key: ValueKey(g.id),
         game: g,
         delayed: s.scores.delayed,
-        favorite: s.follows(g.home) || s.follows(g.away),
+        favorite: s.followsGame(g),
+        alert: s.hasMatchAlert(g.id),
         onTap: () => openGame(context, g),
       );
 
   Widget _header(AppState s) {
-    final league = s.scores.league;
+    final sc = s.scores;
+    final t = sc.fetchedAt;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Expanded(child: AppTitle()),
+          const Expanded(child: Align(alignment: Alignment.centerLeft, child: AppTitle())),
           SquareIcon(
             icon: _searching ? Icons.close_rounded : Icons.search_rounded,
             tooltip: 'Search',
@@ -148,26 +150,12 @@ class _MatchesScreenState extends State<MatchesScreen> {
             }),
           ),
           const SizedBox(width: 8),
-          SquareIcon(icon: Icons.emoji_events_rounded, tooltip: 'Choose league', onTap: () => s.setTab(1)),
+          SquareIcon(icon: Icons.emoji_events_rounded, tooltip: 'Leagues', onTap: () => s.setTab(1)),
         ]),
-        const SizedBox(height: 10),
-        InkWell(
-          onTap: () => s.setTab(1),
-          borderRadius: BorderRadius.circular(10),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(allLeagues[league] ?? league, style: TextStyle(color: C.muted2, fontWeight: FontWeight.w600)),
-              Icon(Icons.expand_more_rounded, size: 18, color: C.muted2),
-              if (league != 'all') ...[
-                const SizedBox(width: 6),
-                InkWell(
-                  onTap: () => s.scores.setLeague('all'),
-                  child: Text('Show all', style: TextStyle(color: C.accent, fontWeight: FontWeight.w700, fontSize: 12)),
-                ),
-              ],
-            ]),
-          ),
+        const SizedBox(height: 6),
+        Text(
+          sc.loading ? 'Loading live scores…' : '${dayLabel(DateTime.now())}${t == null ? '' : ' · updated ${hhmm(t)}'}',
+          style: TextStyle(color: C.muted2, fontWeight: FontWeight.w600, fontSize: 13),
         ),
       ]),
     );
@@ -225,7 +213,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
       return const MessageView(
         icon: Icons.event_busy_rounded,
         title: 'No matches right now',
-        body: 'There are no games in this competition at the moment. Scores appear here as soon as games are on.',
+        body: 'There are no games on right now. Scores appear here as soon as matches kick off.',
       );
     }
     return switch (_filter) {
@@ -234,27 +222,10 @@ class _MatchesScreenState extends State<MatchesScreen> {
       MatchFilter.favorites => const MessageView(
           icon: Icons.star_outline_rounded,
           title: 'Your teams are not playing',
-          body: 'Open a match and tap the star to follow a team.',
+          body: 'Open a match and tap Follow, or the bell for alerts on one match.',
         ),
       _ => const MessageView(icon: Icons.event_busy_rounded, title: 'Nothing here right now'),
     };
-  }
-}
-
-/// "ScoreLine" with the lime second word.
-class AppTitle extends StatelessWidget {
-  const AppTitle({super.key});
-  @override
-  Widget build(BuildContext context) {
-    const name = AppConfig.appName;
-    final split = name.indexOf(RegExp(r'(?<=[a-z])[A-Z]'));
-    return Text.rich(
-      TextSpan(children: [
-        TextSpan(text: split > 0 ? name.substring(0, split) : name),
-        if (split > 0) TextSpan(text: name.substring(split), style: TextStyle(color: C.accent)),
-      ]),
-      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.8),
-    );
   }
 }
 

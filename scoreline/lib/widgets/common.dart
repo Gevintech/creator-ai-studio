@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:url_launcher/url_launcher.dart';
+
+import '../config.dart';
 import '../models.dart';
 import '../theme.dart';
 
@@ -217,11 +220,12 @@ class DelayedTag extends StatelessWidget {
 
 /// One game row: minute column, both teams, both scores.
 class GameCard extends StatelessWidget {
-  const GameCard({super.key, required this.game, required this.onTap, this.delayed = false, this.favorite = false});
+  const GameCard({super.key, required this.game, required this.onTap, this.delayed = false, this.favorite = false, this.alert = false});
   final Game game;
   final VoidCallback onTap;
   final bool delayed;
   final bool favorite;
+  final bool alert;
 
   @override
   Widget build(BuildContext context) {
@@ -230,17 +234,18 @@ class GameCard extends StatelessWidget {
     final post = g.state == GameState.post;
     final homeLoses = post && g.homeScore < g.awayScore;
     final awayLoses = post && g.awayScore < g.homeScore;
-    Widget teamRow(String name, bool loses) => Padding(
+    Widget teamRow(String name, bool loses, int reds) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
             TeamBadge(name: name, size: 24),
             const SizedBox(width: 10),
-            Expanded(
+            Flexible(
               child: Text(name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: loses ? C.muted2 : C.text)),
             ),
+            for (var i = 0; i < reds && i < 3; i++) const Padding(padding: EdgeInsets.only(left: 5), child: RedCardIcon()),
           ]),
         );
     Widget score(int n, bool loses) => SizedBox(
@@ -279,7 +284,7 @@ class GameCard extends StatelessWidget {
                 SizedBox(
                   width: 50,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (pre)
+                    if (pre && !g.isPrimary)
                       Icon(Icons.schedule_rounded, size: 18, color: C.muted)
                     else
                       Text(
@@ -290,18 +295,18 @@ class GameCard extends StatelessWidget {
                         style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: live ? (delayed ? C.amber : C.accent) : C.muted),
                       ),
                     if (live) ...[const SizedBox(height: 6), delayed ? const DelayedTag() : const LiveDot()],
-                    if (favorite && !live) ...[
+                    if ((favorite || alert) && !live) ...[
                       const SizedBox(height: 4),
-                      Icon(Icons.star_rounded, size: 13, color: C.accent),
+                      Icon(alert ? Icons.notifications_active_rounded : Icons.star_rounded, size: 13, color: C.accent),
                     ],
                   ]),
                 ),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    teamRow(g.home, homeLoses),
-                    teamRow(g.away, awayLoses),
-                    if (pre && g.status.isNotEmpty)
+                    teamRow(g.home, homeLoses, g.homeRed),
+                    teamRow(g.away, awayLoses, g.awayRed),
+                    if (pre && !g.isPrimary && g.status.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(left: 34, top: 2),
                         child: Text(g.status,
@@ -318,4 +323,191 @@ class GameCard extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Small red card next to a team that had a player sent off.
+class RedCardIcon extends StatelessWidget {
+  const RedCardIcon({super.key, this.yellow = false, this.size = 11});
+  final bool yellow;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size * 0.72,
+        height: size,
+        decoration: BoxDecoration(color: yellow ? const Color(0xFFFFC400) : C.live, borderRadius: BorderRadius.circular(2)),
+      );
+}
+
+/// "ScoreMate" with a football as the "o" and "Mate" in the accent colour.
+class AppTitle extends StatelessWidget {
+  const AppTitle({super.key, this.size = 26});
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final style = TextStyle(fontSize: size, fontWeight: FontWeight.w800, letterSpacing: -0.8, color: C.text, height: 1.1);
+    return Semantics(
+      label: AppConfig.appName,
+      excludeSemantics: true,
+      child: Row(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.center, children: [
+        Text('Sc', style: style),
+        Padding(
+          padding: EdgeInsets.only(left: size * 0.03, right: size * 0.03, top: size * 0.1),
+          child: Image.asset('assets/brand/ball.png', width: size * 0.62, height: size * 0.62),
+        ),
+        Text('re', style: style),
+        Text('Mate', style: style.copyWith(color: C.accent)),
+      ]),
+    );
+  }
+}
+
+/// Rounded card with an optional title, used for sections on detail pages.
+class SectionCard extends StatelessWidget {
+  const SectionCard({super.key, this.title, this.trailing, required this.child, this.padding = const EdgeInsets.fromLTRB(16, 14, 16, 16)});
+  final String? title;
+  final Widget? trailing;
+  final Widget child;
+  final EdgeInsets padding;
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(20)),
+      child: Material(
+        type: MaterialType.transparency,
+        child: Padding(
+          padding: padding,
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            if (title != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Row(children: [
+                  Expanded(
+                    child: Text(title!.toUpperCase(),
+                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, letterSpacing: 0.8, color: C.muted)),
+                  ),
+                  ?trailing,
+                ]),
+              ),
+            child,
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Recent results as W / D / L squares (newest last).
+class FormBadges extends StatelessWidget {
+  const FormBadges({super.key, required this.form, this.size = 20});
+  final String form;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final all = form.toUpperCase().split('').where((c) => 'WDL'.contains(c)).toList();
+    final letters = all.length > 5 ? all.sublist(all.length - 5) : all;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final c in letters)
+        Container(
+          width: size,
+          height: size,
+          margin: const EdgeInsets.only(right: 3),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            color: switch (c) {
+              'W' => const Color(0xFF22B455),
+              'L' => C.live,
+              _ => const Color(0xFF8A96A3),
+            },
+          ),
+          child: Text(c, style: TextStyle(fontSize: size * 0.5, fontWeight: FontWeight.w800, color: Colors.white)),
+        ),
+      ]),
+    );
+  }
+}
+
+/// Label / value row inside a [SectionCard].
+class InfoRow extends StatelessWidget {
+  const InfoRow({super.key, required this.icon, required this.label, required this.value});
+  final IconData icon;
+  final String label;
+  final String value;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, size: 18, color: C.muted),
+          const SizedBox(width: 12),
+          SizedBox(width: 92, child: Text(label, style: TextStyle(color: C.muted, fontSize: 13))),
+          Expanded(child: Text(value, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13.5))),
+        ]),
+      );
+}
+
+/// Error with a retry button, for pages that load from the API.
+class ErrorRetry extends StatelessWidget {
+  const ErrorRetry({super.key, required this.error, required this.onRetry});
+  final Object error;
+  final VoidCallback onRetry;
+  @override
+  Widget build(BuildContext context) => MessageView(
+        icon: Icons.cloud_off_rounded,
+        title: "Couldn't load this",
+        body: error is Exception && '$error'.length < 120 ? '$error' : 'Check your connection and try again.',
+        action: 'Try again',
+        onAction: onRetry,
+      );
+}
+
+/// Opens a web link outside the app.
+Future<void> openLink(String url) async {
+  final u = Uri.tryParse(url);
+  if (u == null || !(u.scheme == 'https' || u.scheme == 'http')) return;
+  await launchUrl(u, mode: LaunchMode.externalApplication);
+}
+
+/// App bar used by every detail page.
+PreferredSizeWidget detailBar(BuildContext context, String title, {List<Widget> actions = const [], PreferredSizeWidget? bottom}) =>
+    AppBar(
+      backgroundColor: C.bg,
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: C.text,
+      elevation: 0,
+      titleSpacing: 0,
+      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      actions: [...actions, const SizedBox(width: 6)],
+      bottom: bottom,
+    );
+
+/// Scrollable lime tab bar used under detail headers.
+class PillTabBar extends StatelessWidget implements PreferredSizeWidget {
+  const PillTabBar({super.key, required this.tabs});
+  final List<String> tabs;
+  @override
+  Size get preferredSize => const Size.fromHeight(50);
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 50,
+        alignment: Alignment.centerLeft,
+        child: TabBar(
+          isScrollable: true,
+          tabAlignment: TabAlignment.start,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          dividerColor: Colors.transparent,
+          indicatorSize: TabBarIndicatorSize.tab,
+          indicator: BoxDecoration(color: C.lime, borderRadius: BorderRadius.circular(20)),
+          labelColor: C.onLime,
+          unselectedLabelColor: C.muted2,
+          labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+          unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
+          labelPadding: const EdgeInsets.symmetric(horizontal: 16),
+          splashBorderRadius: BorderRadius.circular(20),
+          tabs: [for (final t in tabs) Tab(height: 36, text: t)],
+        ),
+      );
 }

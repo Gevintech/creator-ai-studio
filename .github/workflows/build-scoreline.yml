@@ -1,6 +1,6 @@
-name: Build ScoreLine (Android)
+name: Build ScoreMate (Android)
 
-# ScoreLine replaces Creator Ai on Google Play: same package (com.creatorai.pro) and the
+# ScoreMate (folder scoreline/) replaces Creator Ai on Google Play: same package (com.creatorai.pro) and the
 # same upload key. Version codes start at 2001 so they are above every Creator Ai upload.
 on:
   push:
@@ -84,8 +84,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: scoreline-${{ github.run_number }}
-          name: ScoreLine 2.2.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
-          body: Signed release build of ScoreLine (package com.creatorai.pro). Upload app-release.aab to Play Console; app-release.apk is for direct install testing.
+          name: ScoreMate 3.0.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
+          body: Signed release build of ScoreMate (package com.creatorai.pro). Upload app-release.aab to Play Console; app-release.apk is for direct install testing.
           files: |
             scoreline/build/app/outputs/flutter-apk/app-release.apk
             scoreline/build/app/outputs/bundle/release/app-release.aab

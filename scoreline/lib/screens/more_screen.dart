@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
@@ -6,6 +7,7 @@ import '../services/ads.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'notifications_screen.dart';
 import 'shell.dart';
 
 class MoreScreen extends StatelessWidget {
@@ -48,6 +50,12 @@ class MoreScreen extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(20, 16, 20, 14),
           child: Text('More', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
         ),
+        if (s.settings.alertsEnabled)
+          card([
+            tile(Icons.notifications_rounded, 'Notifications',
+                sub: s.pushAllowed ? 'Goals, cards, kick-off and full-time' : 'Off · tap to set up alerts',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const NotificationsScreen()))),
+          ]),
         card([
           tile(Icons.palette_rounded, 'Appearance', sub: s.isLight ? 'White theme' : 'Dark theme'),
           Padding(
@@ -66,6 +74,8 @@ class MoreScreen extends StatelessWidget {
           ),
         ]),
         card([
+          tile(Icons.share_rounded, 'Share ${AppConfig.appName}',
+              onTap: () => SharePlus.instance.share(ShareParams(text: '${s.settings.shareText}\n${AppConfig.playStoreUrl}'))),
           tile(Icons.star_rate_rounded, 'Rate ${AppConfig.appName}', onTap: () => _open(context, Uri.parse(AppConfig.playStoreUrl))),
           tile(Icons.mail_rounded, 'Contact support',
               onTap: () => _open(
@@ -108,9 +118,16 @@ class PrivacyScreen extends StatelessWidget {
           'There is no account, and we do not collect your name, email or contacts.'
     ),
     (
+      'Notifications',
+      'If you turn on alerts, the app registers with Google Firebase Cloud Messaging, which gives this phone a random '
+          'token. The phone then subscribes to alert topics such as a team or match id (for example "team_9259_goal"). '
+          'Our server sends each alert to the topic, not to you, so we never see who follows which team. '
+          'You can turn alerts off at any time in the app or in your phone settings.'
+    ),
+    (
       'Scores',
-      'To show scores and app settings the app asks our servers for public data. These requests contain the '
-          'competition you are viewing, not who you are. Like any web server they briefly see your IP address to '
+      'To show scores, tables, teams and news the app asks our servers for public football data. These requests '
+          'contain the match, team or competition you are viewing, not who you are. Like any web server they briefly see your IP address to '
           'reply; we do not keep it or build a profile from it.'
     ),
     (
@@ -120,6 +137,10 @@ class PrivacyScreen extends StatelessWidget {
           'EEA and UK) you are asked for consent first, and you can change it any time under More > Ad privacy choices. '
           'You can also reset or delete your advertising ID in your phone\'s Google settings. '
           'Google\'s policy: https://policies.google.com/technologies/ads'
+    ),
+    (
+      'News',
+      'News headlines link to the publisher\'s website, which opens in your browser under its own privacy policy.'
     ),
     (
       'Children',

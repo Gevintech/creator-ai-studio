@@ -1,8 +1,8 @@
 /// Fixed app settings. Everything an admin may change at run time is in
-/// remote_settings.dart and edited from the ScoreLine Admin app.
+/// remote_settings.dart and edited from the ScoreMate Admin app.
 class AppConfig {
-  static const appName = 'ScoreLine';
-  static const version = '2.2.0';
+  static const appName = 'ScoreMate';
+  static const version = '3.0.0';
 
   /// Set by CI (--dart-define=BUILD_NUMBER=...). 0 in local runs and tests.
   static const buildNumber = int.fromEnvironment('BUILD_NUMBER');

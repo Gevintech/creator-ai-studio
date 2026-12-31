@@ -8,6 +8,8 @@ import 'package:scoreline/main.dart';
 import 'package:scoreline/screens/more_screen.dart';
 import 'package:scoreline/screens/shell.dart';
 import 'package:scoreline/services/ads.dart';
+import 'package:scoreline/services/football_api.dart';
+import 'package:scoreline/services/push.dart';
 import 'package:scoreline/services/remote.dart';
 import 'package:scoreline/services/scores.dart';
 import 'package:scoreline/state.dart';
@@ -21,13 +23,21 @@ import 'helpers.dart';
 http.Client remoteClient(Map<String, dynamic>? config) =>
     MockClient((_) async => http.Response(jsonEncode(config), 200));
 
-Future<AppState> pump(WidgetTester t, FakeFeed feed, {Map<String, dynamic>? config, Widget home = const Shell()}) async {
+AppState makeState(FakeFeed feed, {Map<String, dynamic>? config, NoPush? push}) => AppState(
+      scores: ScoresController(client: feed.client),
+      remote: Remote(client: remoteClient(config)),
+      push: push ?? NoPush(),
+      api: FootballApi(client: feed.client),
+    );
+
+Future<AppState> pump(WidgetTester t, FakeFeed feed,
+    {Map<String, dynamic>? config, Widget home = const Shell(), Map<String, Object> prefs = const {}, NoPush? push}) async {
   Ads.enabled = false;
   t.view.physicalSize = const Size(1080, 2340);
   t.view.devicePixelRatio = 3; // a 360 dp wide phone, to catch overflow
   addTearDown(t.view.reset);
-  SharedPreferences.setMockInitialValues({});
-  final s = AppState(scores: ScoresController(client: feed.client), remote: Remote(client: remoteClient(config)));
+  SharedPreferences.setMockInitialValues(prefs);
+  final s = makeState(feed, config: config, push: push);
   await t.runAsync(() => s.load());
   if (config != null) await t.runAsync(() => s.remote.refresh(force: true));
   await t.pumpWidget(AppScope(notifier: s, child: MaterialApp(theme: buildTheme(), home: home)));
@@ -44,21 +54,46 @@ Future<void> settle(WidgetTester t) async {
 
 void chip(WidgetTester t, String label) => t.widget<PillButton>(find.widgetWithText(PillButton, label)).onTap();
 
-final sample = [
-  game('1', 'in', h: 2, a: 1, clock: "67'", league: 'English Premier League'),
-  game('2', 'pre', status: 'Sat, January 3rd at 3:00 PM', home: 'Lagos Falcons', away: 'Accra Royals', league: 'Friendly'),
-  game('3', 'post', h: 2, a: 2, status: 'FT', home: 'Porto Azul', away: 'Lisboa Verde', league: 'Taca de Portugal'),
-];
+FakeFeed sampleFeed() => FakeFeed()
+  ..primary = [
+    pm('3962241', '67', h: 2, a: 1, home: 'Felgueiras', away: 'Estrela', homeId: '22382', awayId: '9922',
+        leagueKey: 'PortugalTacadePortugal', league: 'Taca de Portugal', country: 'Portugal'),
+  ]
+  ..games = [
+    game('2', 'pre', status: 'Sat, January 3rd at 3:00 PM', home: 'Lagos Falcons', away: 'Accra Royals', league: 'Friendly'),
+    game('3', 'post', h: 2, a: 2, status: 'FT', home: 'Porto Azul', away: 'Lisboa Verde', league: 'Taca da Liga'),
+  ]
+  ..pages = {
+    '/match/3962241': fixture('match.json'),
+    '/commentary/3962241': fixture('commentary.json'),
+    '/table/PortugalTacadePortugal': fixture('table.json'),
+    '/table/EnglandPremierLeague': fixture('table.json'),
+    '/team/22382': fixture('team.json'),
+    '/players': fixture('players.json'),
+    // No images: the image cache needs plugins tests don't have.
+    '/news': jsonEncode({
+      'source': 'BBC Sport',
+      'items': [
+        for (var i = 0; i < 6; i++)
+          {'title': 'Headline number $i', 'description': 'Story $i', 'link': 'https://example.com/$i', 'ts': 1798700000 + i},
+      ],
+    }),
+  };
+
+Future<void> openTab(WidgetTester t, String name) async {
+  await t.tap(find.text(name).last);
+  await settle(t);
+}
 
 void main() {
-  testWidgets('list shows live, kick-off and full-time states', (t) async {
-    final feed = FakeFeed()..games = sample;
-    await pump(t, feed);
-    expect(find.text('Northbridge'), findsOneWidget);
+  testWidgets('list shows live, kick-off and full-time states from both sources', (t) async {
+    await pump(t, sampleFeed());
+    expect(find.byType(AppTitle), findsOneWidget);
+    expect(find.text('Felgueiras'), findsOneWidget);
     expect(find.text("67'"), findsOneWidget);
+    expect(find.text('Portugal · Taca de Portugal'), findsOneWidget);
     expect(find.text('Sat, January 3rd at 3:00 PM'), findsOneWidget);
     expect(find.text('FT'), findsOneWidget);
-    expect(find.text('English Premier League'), findsOneWidget);
     expect(find.textContaining('delayed'), findsNothing);
 
     chip(t, 'Live 1');
@@ -67,79 +102,180 @@ void main() {
     chip(t, 'Finished');
     await settle(t);
     expect(find.text('Porto Azul'), findsOneWidget);
-    expect(find.text('Northbridge'), findsNothing);
+    expect(find.text('Felgueiras'), findsNothing);
   });
 
-  testWidgets('stale feed shows delayed marker but keeps scores', (t) async {
-    final feed = FakeFeed()
-      ..games = sample
-      ..stale = true;
+  testWidgets('main API down: the backup feed takes over; stale copy is marked delayed', (t) async {
+    final feed = sampleFeed()
+      ..primaryDown = true
+      ..stale = true
+      ..games = [...sampleFeed().games, game('9', 'in', h: 1, clock: "12'")];
     await pump(t, feed);
+    expect(find.text('Northbridge'), findsOneWidget);
     expect(find.textContaining('Scores may be delayed'), findsOneWidget);
     expect(find.text('DELAYED'), findsOneWidget);
-    expect(find.text('Northbridge'), findsOneWidget);
   });
 
   testWidgets('a failed fetch keeps scores on screen', (t) async {
-    final feed = FakeFeed()..games = sample;
+    final feed = sampleFeed();
     final s = await pump(t, feed);
-    feed.status = 503;
+    feed.down = true;
     await t.pump(const Duration(seconds: 21));
     await settle(t);
     expect(s.scores.requestCount, 2);
-    expect(find.text('Northbridge'), findsOneWidget);
+    expect(find.text('Felgueiras'), findsOneWidget);
     expect(find.textContaining('Connection lost'), findsOneWidget);
   });
 
   testWidgets('first load failing shows a retry message', (t) async {
-    final feed = FakeFeed()..throwError = true;
-    await pump(t, feed);
+    await pump(t, FakeFeed()..down = true);
     expect(find.text("Couldn't load scores"), findsOneWidget);
   });
 
-  testWidgets('empty feed is shown as no matches, not an error', (t) async {
+  testWidgets('no games is shown as no matches, not an error', (t) async {
     await pump(t, FakeFeed());
     expect(find.text('No matches right now'), findsOneWidget);
   });
 
-  testWidgets('match page and following a team', (t) async {
-    final feed = FakeFeed()..games = sample;
-    final s = await pump(t, feed);
-    await t.tap(find.text('Northbridge'));
+  testWidgets('match page: events, line-ups, head-to-head and table', (t) async {
+    await pump(t, sampleFeed());
+    await t.tap(find.text('Felgueiras'));
     await settle(t);
-    expect(find.text('2 – 1'), findsOneWidget);
-    expect(find.text("LIVE 67'"), findsOneWidget);
-    await t.tap(find.text('Follow').first);
+    expect(find.text('2 - 1'), findsOneWidget); // live score from the poller
+    for (final tab in ['Summary', 'Line-ups', 'H2H', 'Table']) {
+      expect(find.text(tab), findsOneWidget, reason: tab);
+    }
+    expect(find.text('MATCH EVENTS'), findsOneWidget);
+    expect(find.textContaining('Goal Disallowed'), findsOneWidget);
+    for (final tab in ['Line-ups', 'H2H', 'Table']) {
+      await t.tap(find.text(tab));
+      await settle(t);
+    }
+    expect(find.text('Pts'), findsOneWidget);
+    await t.tap(find.text('Line-ups'));
     await settle(t);
-    expect(s.follows('Northbridge'), isTrue);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getStringList('teams'), ['Northbridge']);
+    expect(find.text('4-4-2'), findsOneWidget);
+    expect(find.text('Scheibig'), findsOneWidget);
   });
 
-  testWidgets('leagues tab switches the feed league', (t) async {
-    final feed = FakeFeed()..games = sample;
-    final s = await pump(t, feed);
-    await t.tap(find.text('Leagues').last);
+  testWidgets('following a team subscribes to its alert topics and survives restarts', (t) async {
+    final push = NoPush();
+    final s = await pump(t, sampleFeed(), push: push);
+    await t.tap(find.text('Felgueiras'));
     await settle(t);
-    await t.tap(find.text('La Liga'));
+    await t.tap(find.text('Follow').first);
     await settle(t);
-    expect(s.tab, 0);
-    expect(s.scores.league, 'esp.1');
-    await t.pump(const Duration(seconds: 16));
+    expect(s.followsTeam('22382', 'Felgueiras'), isTrue);
+    await t.runAsync(() => s.syncTopics());
+    expect(push.subscribed, containsAll(['all', 'news', 'team_22382', 'team_22382_goal', 'team_22382_ft', 'featured_goal']));
+    final prefs = await SharedPreferences.getInstance();
+    expect(jsonDecode(prefs.getString('teams_v2')!), [
+      {'id': '22382', 'name': 'Felgueiras'},
+    ]);
+
+    // Turning off goal alerts drops just those topics.
+    s.setAlertKind(AlertKind.goal, false);
+    await t.runAsync(() => s.syncTopics());
+    expect(push.subscribed, isNot(contains('team_22382_goal')));
+    expect(push.subscribed, contains('team_22382_ft'));
+
+    // Unfollow removes the team's topics.
+    await t.tap(find.text('Following').first);
     await settle(t);
-    expect(feed.uris.last.queryParameters['league'], 'esp.1');
+    await t.runAsync(() => s.syncTopics());
+    expect(push.subscribed.where((x) => x.startsWith('team_')), isEmpty);
+  });
+
+  testWidgets('match bell turns alerts on for one match', (t) async {
+    final push = NoPush();
+    final s = await pump(t, sampleFeed(), push: push);
+    await t.tap(find.text('Felgueiras'));
+    await settle(t);
+    await t.tap(find.byTooltip('Get alerts for this match'));
+    await settle(t);
+    expect(s.hasMatchAlert('3962241'), isTrue);
+    await t.runAsync(() => s.syncTopics());
+    expect(push.subscribed, containsAll(['match_3962241', 'match_3962241_goal']));
+    expect(find.byTooltip('Alerts on'), findsOneWidget);
+  });
+
+  testWidgets('admin can switch alerts off: no topics at all', (t) async {
+    final push = NoPush();
+    final s = await pump(t, sampleFeed(), push: push, config: {'alertsEnabled': false});
+    s.toggleTeam('22382', 'Felgueiras');
+    await t.runAsync(() => s.syncTopics());
+    expect(push.subscribed, isEmpty);
+  });
+
+  testWidgets('a tapped notification opens its match', (t) async {
+    final push = NoPush();
+    final s = await pump(t, sampleFeed(), push: push);
+    await t.runAsync(() => s.startPush());
+    push.tap(const PushTap(matchId: '3962241'));
+    await settle(t);
+    expect(find.text('Summary'), findsOneWidget);
+  });
+
+  testWidgets('version 2 followed teams are kept', (t) async {
+    final s = await pump(t, sampleFeed(), prefs: {
+      'teams': ['Porto Azul'],
+    });
+    expect(s.followsTeam('', 'Porto Azul'), isTrue);
+    await openTab(t, 'Following');
+    expect(find.text('Porto Azul'), findsWidgets);
+  });
+
+  testWidgets('leagues: standings, team page and top players', (t) async {
+    await pump(t, sampleFeed());
+    await openTab(t, 'Leagues');
+    await t.tap(find.text('Premier League'));
+    await settle(t);
+    expect(find.text('Pts'), findsOneWidget);
+    await t.pageBack();
+    await settle(t);
+    chip(t, 'Top players');
+    await settle(t);
+    expect(find.text('1'), findsWidgets);
+    expect(find.textContaining('€'), findsWidgets);
+  });
+
+  testWidgets('team page: overview, fixtures and squad', (t) async {
+    await pump(t, sampleFeed());
+    await t.tap(find.text('Felgueiras'));
+    await settle(t);
+    await t.tap(find.text('Felgueiras').first, warnIfMissed: false); // name under badge
+    await t.tap(find.byType(TeamBadge).first);
+    await settle(t);
+    expect(find.text('Overview'), findsOneWidget);
+    for (final tab in ['Fixtures', 'Squad', 'Overview']) {
+      await t.tap(find.text(tab));
+      await settle(t);
+    }
+    expect(find.text('CLUB'), findsOneWidget);
+  });
+
+  testWidgets('news tab, and the admin can hide it', (t) async {
+    await pump(t, sampleFeed());
+    await openTab(t, 'News');
+    expect(find.text('Headline number 5'), findsOneWidget);
+    expect(find.textContaining('BBC Sport'), findsWidgets);
+  });
+
+  testWidgets('news hidden by the admin', (t) async {
+    await pump(t, sampleFeed(), config: {'newsEnabled': false});
+    expect(find.text('News'), findsNothing);
+    await openTab(t, 'More');
+    expect(find.text('Appearance'), findsOneWidget);
   });
 
   testWidgets('admin settings: maintenance screen', (t) async {
-    final feed = FakeFeed()..games = sample;
-    await pump(t, feed, config: {'maintenance': true, 'maintenanceMessage': 'Upgrading servers'});
+    await pump(t, sampleFeed(), config: {'maintenance': true, 'maintenanceMessage': 'Upgrading servers'});
     expect(find.text('Back soon'), findsOneWidget);
     expect(find.text('Upgrading servers'), findsOneWidget);
   });
 
   testWidgets('admin settings: announcement, featured and hidden games', (t) async {
-    final feed = FakeFeed()..games = sample;
-    await pump(t, feed, config: {
+    await pump(t, sampleFeed(), config: {
       'announcement': {'active': true, 'id': 'n1', 'title': 'Derby day', 'body': 'Big games tonight'},
       'featured': ['3'],
       'hidden': ['2'],
@@ -152,59 +288,61 @@ void main() {
     expect(find.text('Derby day'), findsNothing);
   });
 
-  testWidgets('every tab and the privacy policy open', (t) async {
-    final feed = FakeFeed()..games = sample;
-    await pump(t, feed);
-    for (final name in ['Leagues', 'Following', 'More', 'Matches']) {
-      await t.tap(find.text(name).last);
-      await settle(t);
+  testWidgets('every tab, notification settings and the privacy policy open', (t) async {
+    await pump(t, sampleFeed());
+    for (final name in ['Leagues', 'News', 'Following', 'More', 'Matches']) {
+      await openTab(t, name);
     }
+    await openTab(t, 'More');
+    await t.tap(find.text('Notifications'));
+    await settle(t);
+    expect(find.text('Goals'), findsOneWidget);
+    expect(find.text('Big matches'), findsOneWidget);
   });
 
   testWidgets('privacy policy', (t) async {
     await pump(t, FakeFeed(), home: const MoreScreen());
     await t.tap(find.text('Privacy policy'));
     await settle(t);
+    expect(find.text('Notifications'), findsOneWidget);
+    await t.dragUntilVisible(find.text('Ads'), find.byType(ListView), const Offset(0, -200));
     expect(find.text('Ads'), findsOneWidget);
   });
 
   testWidgets('white theme: chosen in More, saved, and every tab renders', (t) async {
     addTearDown(() => C.light = false);
-    final feed = FakeFeed()..games = sample;
+    final feed = sampleFeed();
     Ads.enabled = false;
     t.view.physicalSize = const Size(1080, 2340);
     t.view.devicePixelRatio = 3;
     addTearDown(t.view.reset);
     SharedPreferences.setMockInitialValues({'theme': 'dark'});
-    final s = AppState(scores: ScoresController(client: feed.client), remote: Remote(client: remoteClient(null)));
+    final s = makeState(feed);
     await t.runAsync(() => s.load());
     addTearDown(s.pause);
-    await t.pumpWidget(ScoreLineApp(state: s));
+    await t.pumpWidget(ScoreMateApp(state: s));
     await settle(t);
     expect(C.light, isFalse);
-    await t.tap(find.text('More').last);
-    await settle(t);
+    await openTab(t, 'More');
     await t.tap(find.text('White'));
     await settle(t);
     expect(s.isLight, isTrue);
     expect(C.light, isTrue);
     expect(Theme.of(t.element(find.text('Appearance'))).brightness, Brightness.light);
     expect((await SharedPreferences.getInstance()).getString('theme'), 'light');
-    for (final name in ['Matches', 'Leagues', 'Following']) {
-      await t.tap(find.text(name).last);
-      await settle(t);
+    for (final name in ['Matches', 'Leagues', 'News', 'Following']) {
+      await openTab(t, name);
     }
-    await t.tap(find.text('Matches').last);
+    await openTab(t, 'Matches');
+    await t.tap(find.text('Felgueiras'));
     await settle(t);
-    await t.tap(find.text('Northbridge'));
-    await settle(t);
-    expect(find.text('2 – 1'), findsOneWidget);
+    expect(find.text('2 - 1'), findsOneWidget);
   });
 
   testWidgets('Auto follows the phone setting', (t) async {
     addTearDown(() => C.light = false);
     SharedPreferences.setMockInitialValues({});
-    final s = AppState(scores: ScoresController(client: FakeFeed().client), remote: Remote(client: remoteClient(null)));
+    final s = makeState(FakeFeed());
     await t.runAsync(() => s.load());
     expect(s.themeChoice, ThemeChoice.system);
     s.setPlatformBrightness(Brightness.light);
