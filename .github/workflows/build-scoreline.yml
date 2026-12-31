@@ -74,17 +74,17 @@ jobs:
         run: echo "PRODUCTION_BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 2000))" >> "$GITHUB_ENV"
 
       - name: Build APK
-        run: flutter build apk --release --build-number=$PRODUCTION_BUILD_NUMBER
+        run: flutter build apk --release --build-number=$PRODUCTION_BUILD_NUMBER --dart-define=BUILD_NUMBER=$PRODUCTION_BUILD_NUMBER
 
       - name: Build App Bundle (for Play Store)
-        run: flutter build appbundle --release --build-number=$PRODUCTION_BUILD_NUMBER
+        run: flutter build appbundle --release --build-number=$PRODUCTION_BUILD_NUMBER --dart-define=BUILD_NUMBER=$PRODUCTION_BUILD_NUMBER
 
       - name: Publish GitHub Release
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: scoreline-${{ github.run_number }}
-          name: ScoreLine 2.0.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
+          name: ScoreLine 2.1.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
           body: Signed release build of ScoreLine (package com.creatorai.pro). Upload app-release.aab to Play Console; app-release.apk is for direct install testing.
           files: |
             scoreline/build/app/outputs/flutter-apk/app-release.apk

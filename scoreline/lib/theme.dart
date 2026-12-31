@@ -14,6 +14,7 @@ class C {
   static const muted2 = Color(0xFF9AA6B4);
   static const dim = Color(0xFF5D6876);
   static const live = Color(0xFFFF3B30);
+  static const amber = Color(0xFFFFB020);
   static const bar = Color(0xFF3A4655);
 }
 

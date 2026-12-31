@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
 
-import '../config.dart';
+import '../remote_settings.dart';
 import '../theme.dart';
 
 /// AdMob: consent first (Google's UMP form where the law needs it), then banners and
@@ -14,6 +14,9 @@ class Ads {
   static int _opens = 0;
   static DateTime _lastShown = DateTime.fromMillisecondsSinceEpoch(0);
   static final privacyOptionsRequired = ValueNotifier<bool>(false);
+
+  /// Admin settings (on/off, frequency, ad unit ids). Updated by the app when they load.
+  static RemoteSettings settings = RemoteSettings.defaults;
 
   static Future<void> init() async {
     if (!enabled) return;
@@ -61,7 +64,7 @@ class Ads {
 
   static void _loadInterstitial() {
     InterstitialAd.load(
-      adUnitId: AppConfig.interstitialAdUnit,
+      adUnitId: settings.interstitialUnit,
       request: const AdRequest(),
       adLoadCallback: InterstitialAdLoadCallback(
         onAdLoaded: (ad) => _interstitial = ad,
@@ -72,12 +75,12 @@ class Ads {
 
   /// Called when a match is opened: shows a full-screen ad only occasionally.
   static void onMatchOpened() {
-    if (!enabled || !_started) return;
+    if (!enabled || !_started || !settings.adsEnabled || !settings.interstitialEnabled) return;
     _opens++;
     final ad = _interstitial;
     if (ad == null) return;
-    if (_opens % AppConfig.interstitialEvery != 0) return;
-    if (DateTime.now().difference(_lastShown) < AppConfig.interstitialGap) return;
+    if (_opens % settings.interstitialEvery != 0) return;
+    if (DateTime.now().difference(_lastShown) < Duration(minutes: settings.interstitialGapMinutes)) return;
     _lastShown = DateTime.now();
     _interstitial = null;
     ad.fullScreenContentCallback = FullScreenContentCallback(
@@ -93,7 +96,7 @@ class Ads {
     ad.show();
   }
 
-  static bool get ready => enabled && _started;
+  static bool get bannersOn => enabled && _started && settings.adsEnabled && settings.bannersEnabled;
 }
 
 /// A 320x50 banner placed between list sections. Takes no space until an ad loads.
@@ -110,9 +113,9 @@ class _BannerSlotState extends State<BannerSlot> {
   @override
   void initState() {
     super.initState();
-    if (!Ads.ready) return;
+    if (!Ads.bannersOn) return;
     _ad = BannerAd(
-      adUnitId: AppConfig.bannerAdUnit,
+      adUnitId: Ads.settings.bannerUnit,
       size: AdSize.banner,
       request: const AdRequest(),
       listener: BannerAdListener(

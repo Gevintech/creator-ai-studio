@@ -1,29 +1,21 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../config.dart';
 import '../models.dart';
+import '../remote_settings.dart';
 import '../services/ads.dart';
-import '../services/api.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
-import 'league_screen.dart';
 import 'match_screen.dart';
 import 'shell.dart';
 
 enum MatchFilter { all, live, favorites, upcoming, finished }
 
-DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
-
-void openMatch(BuildContext context, Match m) {
+void openGame(BuildContext context, Game g) {
   Ads.onMatchOpened();
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => MatchScreen(match: m)));
-}
-
-void openLeague(BuildContext context, League l) {
-  Navigator.of(context).push(MaterialPageRoute(builder: (_) => LeagueScreen(league: l)));
+  Navigator.of(context).push(MaterialPageRoute(builder: (_) => MatchScreen(gameId: g.id, initial: g)));
 }
 
 class MatchesScreen extends StatefulWidget {
@@ -32,167 +24,91 @@ class MatchesScreen extends StatefulWidget {
   State<MatchesScreen> createState() => _MatchesScreenState();
 }
 
-class _MatchesScreenState extends State<MatchesScreen> with WidgetsBindingObserver {
-  DateTime _day = dayOf(DateTime.now());
+class _MatchesScreenState extends State<MatchesScreen> {
   MatchFilter _filter = MatchFilter.all;
-  final Map<DateTime, List<LeagueGroup>> _cache = {};
-  bool _loading = true;
-  ApiException? _error;
-  Timer? _timer;
   bool _searching = false;
   final _search = TextEditingController();
 
   @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _load();
-    _timer = Timer.periodic(AppConfig.liveRefresh, (_) => _autoRefresh());
-  }
-
-  @override
   void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _timer?.cancel();
     _search.dispose();
     super.dispose();
   }
 
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState s) {
-    if (s == AppLifecycleState.resumed) _load(silent: true);
-  }
-
-  bool get _isToday => _day == dayOf(DateTime.now());
-
-  void _autoRefresh() {
-    if (!mounted || !_isToday || AppScope.read(context).tab != 0) return;
-    final now = DateTime.now();
-    final groups = _cache[_day] ?? const [];
-    final active = groups.any((g) => g.matches.any((m) =>
-        m.isLive ||
-        (m.state == MatchState.upcoming &&
-            m.kickoff != null &&
-            m.kickoff!.isBefore(now.add(const Duration(minutes: 5))))));
-    if (active) _load(silent: true);
-  }
-
-  Future<void> _load({bool silent = false}) async {
-    final day = _day;
-    if (!silent) {
-      setState(() {
-        _loading = !_cache.containsKey(day);
-        _error = null;
-      });
-    }
-    try {
-      final groups = await FootballApi.instance.matches(day);
-      if (!mounted) return;
-      setState(() {
-        _cache[day] = groups;
-        if (day == _day) {
-          _loading = false;
-          _error = null;
-        }
-      });
-    } on ApiException catch (e) {
-      if (!mounted || day != _day) return;
-      setState(() {
-        _loading = false;
-        if (!_cache.containsKey(day)) _error = e;
-      });
-      if (silent == false && _cache.containsKey(day)) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.friendly)));
-      }
-    }
-  }
-
-  void _pickDay(DateTime d) {
-    setState(() {
-      _day = dayOf(d);
-      if (_filter == MatchFilter.live && !_isToday) _filter = MatchFilter.all;
-    });
-    _load();
-  }
-
-  Future<void> _calendar() async {
-    final now = DateTime.now();
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _day,
-      firstDate: now.subtract(const Duration(days: 365)),
-      lastDate: now.add(const Duration(days: 365)),
-      builder: (ctx, child) => Theme(
-        data: Theme.of(ctx).copyWith(
-          colorScheme: const ColorScheme.dark(primary: C.lime, onPrimary: C.bg, surface: C.card, onSurface: C.text),
-        ),
-        child: child!,
-      ),
-    );
-    if (d != null) _pickDay(d);
-  }
-
-  List<LeagueGroup> _visible(AppState s) {
+  bool _keep(AppState s, Game g) {
+    final ok = switch (_filter) {
+      MatchFilter.all => true,
+      MatchFilter.live => g.isLive,
+      MatchFilter.favorites => s.follows(g.home) || s.follows(g.away),
+      MatchFilter.upcoming => g.state == GameState.pre,
+      MatchFilter.finished => g.state == GameState.post,
+    };
+    if (!ok) return false;
     final q = _search.text.trim().toLowerCase();
-    final out = <LeagueGroup>[];
-    for (final g in _cache[_day] ?? const <LeagueGroup>[]) {
-      final leagueHit = q.isNotEmpty && g.league.name.toLowerCase().contains(q);
-      final list = g.matches.where((m) {
-        final ok = switch (_filter) {
-          MatchFilter.all => true,
-          MatchFilter.live => m.isLive,
-          MatchFilter.favorites => s.isFavorite(m),
-          MatchFilter.upcoming => m.state == MatchState.upcoming,
-          MatchFilter.finished => m.state == MatchState.finished,
-        };
-        if (!ok) return false;
-        if (q.isEmpty || leagueHit) return true;
-        return m.home.name.toLowerCase().contains(q) || m.away.name.toLowerCase().contains(q);
-      }).toList();
-      if (list.isNotEmpty) out.add(LeagueGroup(g.league, list));
-    }
-    // Followed teams' matches first.
-    if (_filter == MatchFilter.all && s.followedTeams.isNotEmpty) {
-      final fav = out.where((g) => g.matches.any(s.isFavorite)).toList();
-      out.removeWhere(fav.contains);
-      out.insertAll(0, fav);
-    }
-    return out;
+    if (q.isEmpty) return true;
+    return g.home.toLowerCase().contains(q) || g.away.toLowerCase().contains(q) || g.league.toLowerCase().contains(q);
   }
 
   @override
   Widget build(BuildContext context) {
     final s = AppScope.of(context);
-    final all = _cache[_day] ?? const <LeagueGroup>[];
-    final liveCount = all.fold<int>(0, (n, g) => n + g.matches.where((m) => m.isLive).length);
-    final groups = _visible(s);
+    final sc = s.scores;
+    final settings = s.settings;
+    final hidden = settings.hidden.toSet();
+    final all = sc.games.where((g) => !hidden.contains(g.id)).toList();
+    final shown = all.where((g) => _keep(s, g)).toList();
+    final featuredIds = settings.featured.toSet();
+    final featured = shown.where((g) => featuredIds.contains(g.id)).toList();
+
+    // Group by the feed's league label, keeping feed order; groups with live games first.
+    final groups = <String, List<Game>>{};
+    for (final g in shown) {
+      if (featuredIds.contains(g.id)) continue;
+      groups.putIfAbsent(g.league, () => []).add(g);
+    }
+    final entries = groups.entries.toList();
+    int rank(List<Game> l) => l.any((g) => g.isLive) ? 0 : (l.any((g) => g.state == GameState.pre) ? 1 : 2);
+    final followed = <String>{
+      for (final e in entries)
+        if (e.value.any((g) => s.follows(g.home) || s.follows(g.away))) e.key,
+    };
+    entries.sort((a, b) {
+      final fa = followed.contains(a.key) ? 0 : 1, fb = followed.contains(b.key) ? 0 : 1;
+      return fa != fb ? fa - fb : rank(a.value) - rank(b.value);
+    });
+    final liveCount = all.where((g) => g.isLive).length;
 
     final items = <Widget>[
-      _header(),
+      _header(s),
       if (_searching) _searchField(),
-      _DateStrip(selected: _day, onPick: _pickDay),
+      if (settings.announcement.visible && s.dismissedAnnouncement != settings.announcement.id)
+        _AnnouncementCard(a: settings.announcement, onClose: () => s.dismissAnnouncement(settings.announcement.id)),
       _chips(liveCount),
+      if (sc.delayed) _DelayedBanner(fetchedAt: sc.fetchedAt, failed: sc.lastFailed),
     ];
-    if (_loading) {
+    if (sc.loading && !sc.lastFailed) {
       items.add(const LoadingView());
-    } else if (_error != null) {
-      items.add(MessageView(
+    } else if (sc.failedEmpty) {
+      items.add(const MessageView(
         icon: Icons.wifi_off_rounded,
-        title: "Couldn't load matches",
-        body: _error!.friendly,
-        action: 'Try again',
-        onAction: _load,
+        title: "Couldn't load scores",
+        body: "Check your connection. We'll keep trying every few seconds.",
       ));
-    } else if (groups.isEmpty) {
+    } else if (shown.isEmpty) {
       items.add(_empty(all.isEmpty));
     } else {
-      for (var i = 0; i < groups.length; i++) {
-        final g = groups[i];
-        items.add(LeagueHeader(league: g.league, onTable: () => openLeague(context, g.league)));
-        for (final m in g.matches) {
-          items.add(MatchCard(match: m, favorite: s.isFavorite(m), onTap: () => openMatch(context, m)));
+      if (featured.isNotEmpty) {
+        items.add(const LeagueHeader(label: 'Featured', icon: Icons.local_fire_department_rounded));
+        for (final g in featured) {
+          items.add(_card(s, g));
         }
-        if (i == 0 || (i > 0 && i % 6 == 0)) items.add(BannerSlot(key: ValueKey('ad-$i')));
+      }
+      for (var i = 0; i < entries.length; i++) {
+        items.add(LeagueHeader(label: entries[i].key.isEmpty ? 'Other matches' : entries[i].key));
+        for (final g in entries[i].value) {
+          items.add(_card(s, g));
+        }
+        if (i == 0 || i % settings.bannerEveryGroups == 0) items.add(BannerSlot(key: ValueKey('ad-$i')));
       }
     }
     items.add(const SizedBox(height: navClearance));
@@ -202,27 +118,57 @@ class _MatchesScreenState extends State<MatchesScreen> with WidgetsBindingObserv
       child: RefreshIndicator(
         color: C.lime,
         backgroundColor: C.card2,
-        onRefresh: () => _load(silent: true),
+        onRefresh: sc.refresh,
         child: ListView(physics: const AlwaysScrollableScrollPhysics(), children: items),
       ),
     );
   }
 
-  Widget _header() {
+  Widget _card(AppState s, Game g) => GameCard(
+        key: ValueKey(g.id),
+        game: g,
+        delayed: s.scores.delayed,
+        favorite: s.follows(g.home) || s.follows(g.away),
+        onTap: () => openGame(context, g),
+      );
+
+  Widget _header(AppState s) {
+    final league = s.scores.league;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
-      child: Row(children: [
-        const Expanded(child: AppTitle()),
-        SquareIcon(
-          icon: _searching ? Icons.close_rounded : Icons.search_rounded,
-          tooltip: 'Search',
-          onTap: () => setState(() {
-            _searching = !_searching;
-            if (!_searching) _search.clear();
-          }),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const Expanded(child: AppTitle()),
+          SquareIcon(
+            icon: _searching ? Icons.close_rounded : Icons.search_rounded,
+            tooltip: 'Search',
+            onTap: () => setState(() {
+              _searching = !_searching;
+              if (!_searching) _search.clear();
+            }),
+          ),
+          const SizedBox(width: 8),
+          SquareIcon(icon: Icons.emoji_events_rounded, tooltip: 'Choose league', onTap: () => s.setTab(1)),
+        ]),
+        const SizedBox(height: 10),
+        InkWell(
+          onTap: () => s.setTab(1),
+          borderRadius: BorderRadius.circular(10),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(allLeagues[league] ?? league, style: const TextStyle(color: C.muted2, fontWeight: FontWeight.w600)),
+              const Icon(Icons.expand_more_rounded, size: 18, color: C.muted2),
+              if (league != 'all') ...[
+                const SizedBox(width: 6),
+                InkWell(
+                  onTap: () => s.scores.setLeague('all'),
+                  child: const Text('Show all', style: TextStyle(color: C.lime, fontWeight: FontWeight.w700, fontSize: 12)),
+                ),
+              ],
+            ]),
+          ),
         ),
-        const SizedBox(width: 8),
-        SquareIcon(icon: Icons.calendar_month_rounded, tooltip: 'Pick a date', onTap: _calendar),
       ]),
     );
   }
@@ -235,7 +181,7 @@ class _MatchesScreenState extends State<MatchesScreen> with WidgetsBindingObserv
         autofocus: true,
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
-          hintText: 'Search teams or leagues',
+          hintText: 'Search teams or competitions',
           hintStyle: const TextStyle(color: C.muted),
           prefixIcon: const Icon(Icons.search_rounded, color: C.muted),
           filled: true,
@@ -263,7 +209,7 @@ class _MatchesScreenState extends State<MatchesScreen> with WidgetsBindingObserv
       padding: const EdgeInsets.fromLTRB(20, 0, 12, 14),
       child: Row(children: [
         chip(MatchFilter.all, 'All'),
-        if (_isToday) chip(MatchFilter.live, 'Live $liveCount', leading: const LiveDot()),
+        chip(MatchFilter.live, 'Live $liveCount', leading: const LiveDot()),
         chip(MatchFilter.favorites, '★ Following'),
         chip(MatchFilter.upcoming, 'Upcoming'),
         chip(MatchFilter.finished, 'Finished'),
@@ -271,23 +217,26 @@ class _MatchesScreenState extends State<MatchesScreen> with WidgetsBindingObserv
     );
   }
 
-  Widget _empty(bool noMatchesAtAll) {
+  Widget _empty(bool feedEmpty) {
     if (_search.text.trim().isNotEmpty) {
-      return const MessageView(icon: Icons.search_off_rounded, title: 'No matches found', body: 'Try another team or league name.');
+      return const MessageView(icon: Icons.search_off_rounded, title: 'No matches found', body: 'Try another team name.');
+    }
+    if (feedEmpty) {
+      return const MessageView(
+        icon: Icons.event_busy_rounded,
+        title: 'No matches right now',
+        body: 'There are no games in this competition at the moment. Scores appear here as soon as games are on.',
+      );
     }
     return switch (_filter) {
-      MatchFilter.live => const MessageView(
-          icon: Icons.sports_soccer_rounded, title: 'No live matches right now', body: 'Check All for later kick-offs.'),
+      MatchFilter.live =>
+        const MessageView(icon: Icons.sports_soccer_rounded, title: 'No live matches right now', body: 'Check All for later kick-offs.'),
       MatchFilter.favorites => const MessageView(
           icon: Icons.star_outline_rounded,
-          title: 'Nothing followed on this day',
-          body: 'Open a match and tap the star to follow a team or set a kick-off reminder.',
+          title: 'Your teams are not playing',
+          body: 'Open a match and tap the star to follow a team.',
         ),
-      _ => MessageView(
-          icon: Icons.event_busy_rounded,
-          title: noMatchesAtAll ? 'No matches on this day' : 'No matches here',
-          body: 'Pick another date from the strip above.',
-        ),
+      _ => const MessageView(icon: Icons.event_busy_rounded, title: 'Nothing here right now'),
     };
   }
 }
@@ -309,49 +258,65 @@ class AppTitle extends StatelessWidget {
   }
 }
 
-class _DateStrip extends StatelessWidget {
-  const _DateStrip({required this.selected, required this.onPick});
-  final DateTime selected;
-  final ValueChanged<DateTime> onPick;
-  static const _wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
+class _DelayedBanner extends StatelessWidget {
+  const _DelayedBanner({required this.fetchedAt, required this.failed});
+  final DateTime? fetchedAt;
+  final bool failed;
   @override
   Widget build(BuildContext context) {
-    final today = dayOf(DateTime.now());
-    // Keep today in view unless the user picked a far date from the calendar.
-    final centre = (selected.difference(today).inDays.abs() <= 2) ? today : selected;
-    final days = [for (var i = -2; i <= 2; i++) DateTime(centre.year, centre.month, centre.day + i)];
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+    final t = fetchedAt;
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: C.amber.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
       child: Row(children: [
-        for (final d in days)
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(right: d == days.last ? 0 : 8),
-              child: Material(
-                color: d == selected ? C.lime : C.card,
-                borderRadius: BorderRadius.circular(16),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => onPick(d),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                    child: Column(children: [
-                      Text(
-                        d == today ? 'Today' : _wd[d.weekday - 1],
-                        style: TextStyle(fontSize: 11, color: d == selected ? C.bg : C.muted),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${d.day}',
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: d == selected ? C.bg : C.text),
-                      ),
-                    ]),
-                  ),
-                ),
-              ),
-            ),
+        const Icon(Icons.schedule_rounded, size: 16, color: C.amber),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            '${failed ? 'Connection lost. ' : ''}Scores may be delayed${t == null ? '' : ' · updated ${hhmm(t)}'}',
+            style: const TextStyle(fontSize: 12, color: C.amber, fontWeight: FontWeight.w600),
           ),
+        ),
+      ]),
+    );
+  }
+}
+
+class _AnnouncementCard extends StatelessWidget {
+  const _AnnouncementCard({required this.a, required this.onClose});
+  final Announcement a;
+  final VoidCallback onClose;
+  @override
+  Widget build(BuildContext context) {
+    final link = Uri.tryParse(a.link);
+    final canOpen = link != null && link.scheme == 'https';
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(18),
+        gradient: const LinearGradient(colors: [Color(0xFF1F3D17), C.card]),
+      ),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.campaign_rounded, color: C.lime, size: 20)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            if (a.title.isNotEmpty) Text(a.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+            if (a.body.isNotEmpty) ...[
+              const SizedBox(height: 3),
+              Text(a.body, style: const TextStyle(color: C.muted2, fontSize: 13, height: 1.35)),
+            ],
+            if (canOpen)
+              TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: C.lime),
+                onPressed: () => launchUrl(link, mode: LaunchMode.externalApplication),
+                child: const Text('Open', style: TextStyle(fontWeight: FontWeight.w700)),
+              ),
+          ]),
+        ),
+        IconButton(onPressed: onClose, tooltip: 'Dismiss', icon: const Icon(Icons.close_rounded, size: 18, color: C.muted)),
       ]),
     );
   }

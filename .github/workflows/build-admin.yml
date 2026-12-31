@@ -1,0 +1,86 @@
+name: Build ScoreLine Admin (Android)
+
+# Private admin panel for ScoreLine (package com.creatorai.admin). APK only: install it
+# directly on your phone; it is not for the Play Store.
+on:
+  push:
+    paths:
+      - "scoreline_admin/**"
+      - ".github/workflows/build-admin.yml"
+  pull_request:
+    paths:
+      - "scoreline_admin/**"
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: scoreline_admin
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate Android project files
+        run: |
+          if [ ! -d android ]; then
+            flutter create --org com.creatorai --project-name scoreline_admin --platforms android .
+          fi
+          python3 tool/patch_android.py
+
+      - name: Install packages
+        run: flutter pub get
+
+      - name: Generate app icons
+        run: dart run flutter_launcher_icons
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Test
+        run: flutter test
+
+      - name: Set up release signing (same upload key)
+        run: |
+          PASS='(Popular_7)'
+          KEY=../creator_ai/signing/upload-keystore.jks
+          if keytool -list -keystore "$KEY" -storepass "$PASS" -alias upload >/dev/null 2>&1; then
+            cp "$KEY" android/app/upload-keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=upload\nstoreFile=upload-keystore.jks\n' "$PASS" "$PASS" > android/key.properties
+            echo "Release signing enabled"
+          else
+            echo "::error::Release signing failed; refusing to publish a debug-signed production build"
+            exit 1
+          fi
+
+      - name: Set production version code
+        run: echo "PRODUCTION_BUILD_NUMBER=$((GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
+
+      - name: Build APK
+        run: flutter build apk --release --build-number=$PRODUCTION_BUILD_NUMBER
+
+      - name: Publish GitHub Release
+        if: github.event_name != 'pull_request'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: admin-${{ github.run_number }}
+          name: ScoreLine Admin 1.0.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
+          body: Signed ScoreLine Admin APK (package com.creatorai.admin). Install app-release.apk on your phone; do not upload it to Play.
+          files: scoreline_admin/build/app/outputs/flutter-apk/app-release.apk

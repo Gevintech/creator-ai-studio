@@ -1,152 +1,167 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:scoreline/screens/league_screen.dart';
-import 'package:scoreline/screens/match_screen.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:scoreline/screens/more_screen.dart';
 import 'package:scoreline/screens/shell.dart';
 import 'package:scoreline/services/ads.dart';
-import 'package:scoreline/services/api.dart';
+import 'package:scoreline/services/remote.dart';
+import 'package:scoreline/services/scores.dart';
 import 'package:scoreline/state.dart';
 import 'package:scoreline/theme.dart';
 import 'package:scoreline/widgets/common.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'fake_data.dart';
+import 'helpers.dart';
 
-Future<AppState> pump(WidgetTester t, Widget home, {bool small = true, FakeApi? api}) async {
+/// Firebase settings stub: [config] is what the admin saved (null = nothing yet).
+http.Client remoteClient(Map<String, dynamic>? config) =>
+    MockClient((_) async => http.Response(jsonEncode(config), 200));
+
+Future<AppState> pump(WidgetTester t, FakeFeed feed, {Map<String, dynamic>? config, Widget home = const Shell()}) async {
   Ads.enabled = false;
-  FootballApi.instance = api ?? FakeApi();
   t.view.physicalSize = const Size(1080, 2340);
-  t.view.devicePixelRatio = small ? 3 : 2.6; // small: 360 dp wide, to catch overflow
+  t.view.devicePixelRatio = 3; // a 360 dp wide phone, to catch overflow
   addTearDown(t.view.reset);
   SharedPreferences.setMockInitialValues({});
-  final s = AppState();
+  final s = AppState(scores: ScoresController(client: feed.client), remote: Remote(client: remoteClient(config)));
   await t.runAsync(() => s.load());
+  if (config != null) await t.runAsync(() => s.remote.refresh(force: true));
   await t.pumpWidget(AppScope(notifier: s, child: MaterialApp(theme: buildTheme(), home: home)));
-  await t.pump(const Duration(milliseconds: 300));
+  await settle(t);
+  addTearDown(s.pause);
   return s;
 }
 
 Future<void> settle(WidgetTester t) async {
-  for (var i = 0; i < 5; i++) {
+  for (var i = 0; i < 6; i++) {
     await t.pump(const Duration(milliseconds: 200));
   }
 }
 
-// Filter chips scroll sideways; call them directly instead of scrolling in the test.
 void chip(WidgetTester t, String label) => t.widget<PillButton>(find.widgetWithText(PillButton, label)).onTap();
 
-void main() {
-  testWidgets('matches list, filters and search', (t) async {
-    await pump(t, const Shell());
-    await settle(t);
-    expect(find.text('Northbridge'), findsOneWidget);
-    expect(find.text('Lagos Falcons'), findsOneWidget);
-    expect(find.text("67'"), findsOneWidget);
-    expect(find.text('Today'), findsOneWidget);
+final sample = [
+  game('1', 'in', h: 2, a: 1, clock: "67'", league: 'English Premier League'),
+  game('2', 'pre', status: 'Sat, January 3rd at 3:00 PM', home: 'Lagos Falcons', away: 'Accra Royals', league: 'Friendly'),
+  game('3', 'post', h: 2, a: 2, status: 'FT', home: 'Porto Azul', away: 'Lisboa Verde', league: 'Taca de Portugal'),
+];
 
-    await t.tap(find.text('Live 1'));
+void main() {
+  testWidgets('list shows live, kick-off and full-time states', (t) async {
+    final feed = FakeFeed()..games = sample;
+    await pump(t, feed);
+    expect(find.text('Northbridge'), findsOneWidget);
+    expect(find.text("67'"), findsOneWidget);
+    expect(find.text('Sat, January 3rd at 3:00 PM'), findsOneWidget);
+    expect(find.text('FT'), findsOneWidget);
+    expect(find.text('English Premier League'), findsOneWidget);
+    expect(find.textContaining('delayed'), findsNothing);
+
+    chip(t, 'Live 1');
     await settle(t);
     expect(find.text('Lagos Falcons'), findsNothing);
-    expect(find.text('Northbridge'), findsOneWidget);
-
     chip(t, 'Finished');
     await settle(t);
     expect(find.text('Porto Azul'), findsOneWidget);
     expect(find.text('Northbridge'), findsNothing);
-
-    chip(t, 'All');
-    await t.tap(find.byTooltip('Search'));
-    await settle(t);
-    await t.enterText(find.byType(TextField), 'accra');
-    await settle(t);
-    expect(find.text('Lagos Falcons'), findsOneWidget);
-    expect(find.text('Northbridge'), findsNothing);
   });
 
-  testWidgets('every tab opens', (t) async {
-    final s = await pump(t, const Shell());
+  testWidgets('stale feed shows delayed marker but keeps scores', (t) async {
+    final feed = FakeFeed()
+      ..games = sample
+      ..stale = true;
+    await pump(t, feed);
+    expect(find.textContaining('Scores may be delayed'), findsOneWidget);
+    expect(find.text('DELAYED'), findsOneWidget);
+    expect(find.text('Northbridge'), findsOneWidget);
+  });
+
+  testWidgets('a failed fetch keeps scores on screen', (t) async {
+    final feed = FakeFeed()..games = sample;
+    final s = await pump(t, feed);
+    feed.status = 503;
+    await t.pump(const Duration(seconds: 21));
+    await settle(t);
+    expect(s.scores.requestCount, 2);
+    expect(find.text('Northbridge'), findsOneWidget);
+    expect(find.textContaining('Connection lost'), findsOneWidget);
+  });
+
+  testWidgets('first load failing shows a retry message', (t) async {
+    final feed = FakeFeed()..throwError = true;
+    await pump(t, feed);
+    expect(find.text("Couldn't load scores"), findsOneWidget);
+  });
+
+  testWidgets('empty feed is shown as no matches, not an error', (t) async {
+    await pump(t, FakeFeed());
+    expect(find.text('No matches right now'), findsOneWidget);
+  });
+
+  testWidgets('match page and following a team', (t) async {
+    final feed = FakeFeed()..games = sample;
+    final s = await pump(t, feed);
+    await t.tap(find.text('Northbridge'));
+    await settle(t);
+    expect(find.text('2 – 1'), findsOneWidget);
+    expect(find.text("LIVE 67'"), findsOneWidget);
+    await t.tap(find.text('Follow').first);
+    await settle(t);
+    expect(s.follows('Northbridge'), isTrue);
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getStringList('teams'), ['Northbridge']);
+  });
+
+  testWidgets('leagues tab switches the feed league', (t) async {
+    final feed = FakeFeed()..games = sample;
+    final s = await pump(t, feed);
+    await t.tap(find.text('Leagues').last);
+    await settle(t);
+    await t.tap(find.text('La Liga'));
+    await settle(t);
+    expect(s.tab, 0);
+    expect(s.scores.league, 'esp.1');
+    await t.pump(const Duration(seconds: 16));
+    await settle(t);
+    expect(feed.uris.last.queryParameters['league'], 'esp.1');
+  });
+
+  testWidgets('admin settings: maintenance screen', (t) async {
+    final feed = FakeFeed()..games = sample;
+    await pump(t, feed, config: {'maintenance': true, 'maintenanceMessage': 'Upgrading servers'});
+    expect(find.text('Back soon'), findsOneWidget);
+    expect(find.text('Upgrading servers'), findsOneWidget);
+  });
+
+  testWidgets('admin settings: announcement, featured and hidden games', (t) async {
+    final feed = FakeFeed()..games = sample;
+    await pump(t, feed, config: {
+      'announcement': {'active': true, 'id': 'n1', 'title': 'Derby day', 'body': 'Big games tonight'},
+      'featured': ['3'],
+      'hidden': ['2'],
+    });
+    expect(find.text('Derby day'), findsOneWidget);
+    expect(find.text('Featured'), findsOneWidget);
+    expect(find.text('Lagos Falcons'), findsNothing);
+    await t.tap(find.byTooltip('Dismiss'));
+    await settle(t);
+    expect(find.text('Derby day'), findsNothing);
+  });
+
+  testWidgets('every tab and the privacy policy open', (t) async {
+    final feed = FakeFeed()..games = sample;
+    await pump(t, feed);
     for (final name in ['Leagues', 'Following', 'More', 'Matches']) {
       await t.tap(find.text(name).last);
       await settle(t);
     }
-    expect(s.tab, 0);
-    s.setTab(1);
-    await settle(t);
-    expect(find.text('Premier League'), findsOneWidget);
-    s.setTab(2);
-    await settle(t);
-    expect(find.text('Follow your teams'), findsOneWidget);
   });
 
-  testWidgets('server not set up shows a friendly message', (t) async {
-    await pump(t, const Shell(), api: FakeApi(fail: const ApiException('not_configured', '')));
-    await settle(t);
-    expect(find.textContaining('being set up'), findsOneWidget);
-  });
-
-  testWidgets('match screen: every tab renders', (t) async {
-    await pump(t, MatchScreen(match: liveMatch));
-    await settle(t);
-    expect(find.text('2 – 1'), findsOneWidget);
-    expect(find.text("LIVE 67'"), findsOneWidget);
-    expect(find.text('Chidi Okafor'), findsOneWidget); // timeline
-    expect(find.textContaining('Okafor 12'), findsOneWidget); // scorers line
-    for (final tab in ['Stats', 'Lineups', 'Table', 'H2H', 'Timeline']) {
-      await t.tap(find.text(tab));
-      await settle(t);
-    }
-    await t.tap(find.text('Stats'));
-    await settle(t);
-    expect(find.text('58%'), findsOneWidget);
-    await t.tap(find.text('Lineups'));
-    await settle(t);
-    expect(find.text('4-2-3-1'), findsOneWidget);
-    expect(find.text('Player11'), findsNWidgets(2));
-    await t.tap(find.text('Table'));
-    await settle(t);
-    expect(find.text('41'), findsOneWidget);
-  });
-
-  testWidgets('follow a team and set a kick-off reminder', (t) async {
-    final s = await pump(t, MatchScreen(match: upcomingMatch));
-    await settle(t);
-    await t.tap(find.byTooltip('Follow'));
-    await settle(t);
-    await t.tap(find.text('Kick-off reminder'));
-    await settle(t);
-    expect(s.hasReminder(upcomingMatch.id), isTrue);
-    await t.tap(find.text('Lagos Falcons').last);
-    await settle(t);
-    expect(s.follows(upcomingMatch.home.id), isTrue);
-    final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getString('teams'), contains('Lagos Falcons'));
-  });
-
-  testWidgets('following tab shows followed team games', (t) async {
-    final s = await pump(t, const Shell());
-    s.toggleTeam(liveMatch.home);
-    s.setTab(2);
-    await settle(t);
-    expect(find.text('Teams'), findsOneWidget);
-    expect(find.text('Kingsport'), findsOneWidget);
-  });
-
-  testWidgets('league screen tabs', (t) async {
-    await pump(t, LeagueScreen(league: liveMatch.league));
-    await settle(t);
-    expect(find.text('Kingsport'), findsOneWidget);
-    await t.tap(find.text('Fixtures'));
-    await settle(t);
-    expect(find.text('Lagos Falcons'), findsOneWidget);
-    await t.tap(find.text('Results'));
-    await settle(t);
-    expect(find.text('Porto Azul'), findsOneWidget);
-  });
-
-  testWidgets('more and privacy policy', (t) async {
-    await pump(t, const MoreScreen());
-    expect(find.text('Kick-off reminders'), findsOneWidget);
+  testWidgets('privacy policy', (t) async {
+    await pump(t, FakeFeed(), home: const MoreScreen());
     await t.tap(find.text('Privacy policy'));
     await settle(t);
     expect(find.text('Ads'), findsOneWidget);

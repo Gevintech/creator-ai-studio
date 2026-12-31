@@ -3,44 +3,6 @@ import 'package:flutter/material.dart';
 import '../models.dart';
 import '../theme.dart';
 
-/// Team or league badge from the data service, with a lettered fallback.
-class Crest extends StatelessWidget {
-  const Crest({super.key, required this.url, required this.name, this.size = 24, this.ring = true});
-  final String url;
-  final String name;
-  final double size;
-  final bool ring;
-
-  @override
-  Widget build(BuildContext context) {
-    final fallback = Center(
-      child: Text(
-        name.isEmpty ? '?' : name.characters.first.toUpperCase(),
-        style: TextStyle(fontSize: size * 0.42, fontWeight: FontWeight.w800, color: C.text),
-      ),
-    );
-    return Container(
-      width: size,
-      height: size,
-      padding: EdgeInsets.all(size * 0.12),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: C.card2,
-        border: ring ? Border.all(color: Colors.white.withValues(alpha: 0.10), width: size > 40 ? 2 : 1) : null,
-      ),
-      child: url.isEmpty
-          ? fallback
-          : Image.network(
-              url,
-              fit: BoxFit.contain,
-              cacheWidth: (size * 3).round(),
-              errorBuilder: (_, _, _) => fallback,
-              frameBuilder: (_, child, frame, sync) => sync || frame != null ? child : fallback,
-            ),
-    );
-  }
-}
-
 /// Red pulsing dot used for live matches.
 class LiveDot extends StatefulWidget {
   const LiveDot({super.key, this.color = C.live, this.size = 7});
@@ -181,80 +143,112 @@ class SquareIcon extends StatelessWidget {
   }
 }
 
-/// Header above a league's matches.
-class LeagueHeader extends StatelessWidget {
-  const LeagueHeader({super.key, required this.league, this.onTable});
-  final League league;
-  final VoidCallback? onTable;
+/// Round badge with a team's initials (the scores feed has no logos).
+class TeamBadge extends StatelessWidget {
+  const TeamBadge({super.key, required this.name, this.size = 24});
+  final String name;
+  final double size;
+
+  static const _palette = [
+    Color(0xFFD7263D), Color(0xFF1E88E5), Color(0xFF00897B), Color(0xFF7B1FA2),
+    Color(0xFFF57C00), Color(0xFF2E7D32), Color(0xFF5C6BC0), Color(0xFFC2185B),
+  ];
+
+  static String initials(String name) {
+    final words = name.split(RegExp(r'[\s.\-]+')).where((w) => w.isNotEmpty && !RegExp(r'^\d+$').hasMatch(w)).toList();
+    if (words.isEmpty) return name.isEmpty ? '?' : name.characters.first.toUpperCase();
+    if (words.length == 1) return words.first.characters.take(2).toString().toUpperCase();
+    return (words[0].characters.first + words[1].characters.first).toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final img = league.flag ?? league.logo;
+    final c = _palette[name.codeUnits.fold<int>(0, (a, b) => a + b) % _palette.length];
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(colors: [c, Color.lerp(c, Colors.black, 0.45)!], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.12), width: size > 40 ? 2 : 1),
+      ),
+      child: Text(
+        initials(name),
+        style: TextStyle(fontSize: size * 0.36, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: -0.3),
+      ),
+    );
+  }
+}
+
+/// Header above a league's games.
+class LeagueHeader extends StatelessWidget {
+  const LeagueHeader({super.key, required this.label, this.icon});
+  final String label;
+  final IconData? icon;
+  @override
+  Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 12, 6),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
       child: Row(children: [
-        if (img.isNotEmpty) ...[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(3),
-            child: Image.network(img, width: 18, height: 13, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox(width: 18)),
-          ),
-          const SizedBox(width: 8),
-        ],
+        Icon(icon ?? Icons.sports_soccer_rounded, size: 15, color: C.muted2),
+        const SizedBox(width: 8),
         Expanded(
-          child: Text(
-            league.country.isEmpty || league.country == 'World' ? league.name : '${league.country} · ${league.name}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.muted2),
-          ),
+          child: Text(label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.muted2)),
         ),
-        if (onTable != null)
-          InkWell(
-            onTap: onTable,
-            borderRadius: BorderRadius.circular(8),
-            child: const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              child: Text('Table ›', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.lime)),
-            ),
-          ),
       ]),
     );
   }
 }
 
-/// One match row: minute column, both teams, both scores.
-class MatchCard extends StatelessWidget {
-  const MatchCard({super.key, required this.match, required this.onTap, this.favorite = false, this.showDate = false});
-  final Match match;
+/// Amber "Delayed" tag shown instead of the live dot when scores may lag.
+class DelayedTag extends StatelessWidget {
+  const DelayedTag({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+        decoration: BoxDecoration(color: C.amber.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(6)),
+        child: const Text('DELAYED', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: C.amber, letterSpacing: 0.4)),
+      );
+}
+
+/// One game row: minute column, both teams, both scores.
+class GameCard extends StatelessWidget {
+  const GameCard({super.key, required this.game, required this.onTap, this.delayed = false, this.favorite = false});
+  final Game game;
   final VoidCallback onTap;
+  final bool delayed;
   final bool favorite;
-  final bool showDate;
 
   @override
   Widget build(BuildContext context) {
-    final m = match;
-    final live = m.isLive;
-    final hg = m.homeGoals ?? 0, ag = m.awayGoals ?? 0;
-    final homeLoses = m.hasScore && m.state == MatchState.finished && hg < ag;
-    final awayLoses = m.hasScore && m.state == MatchState.finished && ag < hg;
-    Widget teamRow(Team t, bool loses) => Padding(
+    final g = game;
+    final live = g.isLive;
+    final post = g.state == GameState.post;
+    final homeLoses = post && g.homeScore < g.awayScore;
+    final awayLoses = post && g.awayScore < g.homeScore;
+    Widget teamRow(String name, bool loses) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
-            Crest(url: t.logo, name: t.name, size: 24),
+            TeamBadge(name: name, size: 24),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(t.name,
+              child: Text(name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: loses ? C.muted2 : C.text)),
             ),
           ]),
         );
-    Widget score(int? g, int? pen, bool loses) => SizedBox(
+    Widget score(int n, bool loses) => SizedBox(
           height: 30,
           child: Align(
             alignment: Alignment.centerRight,
             child: Text(
-              m.hasScore ? '${g ?? 0}${pen != null ? ' ($pen)' : ''}' : '',
+              g.hasScore ? '$n' : '',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
@@ -264,7 +258,7 @@ class MatchCard extends StatelessWidget {
             ),
           ),
         );
-    final d = m.kickoff;
+    final pre = g.state == GameState.pre;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Material(
@@ -274,7 +268,7 @@ class MatchCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             color: C.card,
             gradient: live ? const LinearGradient(colors: [Color(0xFF16202A), C.card]) : null,
-            border: live ? const Border(left: BorderSide(color: C.lime, width: 3)) : null,
+            border: live ? Border(left: BorderSide(color: delayed ? C.amber : C.lime, width: 3)) : null,
           ),
           child: InkWell(
             borderRadius: BorderRadius.circular(18),
@@ -285,18 +279,17 @@ class MatchCard extends StatelessWidget {
                 SizedBox(
                   width: 50,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (showDate && d != null)
-                      Text('${two(d.day)}/${two(d.month)}', style: const TextStyle(fontSize: 10, color: C.muted)),
-                    Text(
-                      m.clock,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: live ? C.lime : (m.state == MatchState.upcoming ? C.text : C.muted),
+                    if (pre)
+                      const Icon(Icons.schedule_rounded, size: 18, color: C.muted)
+                    else
+                      Text(
+                        g.label,
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: live ? (delayed ? C.amber : C.lime) : C.muted),
                       ),
-                    ),
-                    if (live) ...[const SizedBox(height: 6), const LiveDot()],
+                    if (live) ...[const SizedBox(height: 6), delayed ? const DelayedTag() : const LiveDot()],
                     if (favorite && !live) ...[
                       const SizedBox(height: 4),
                       const Icon(Icons.star_rounded, size: 13, color: C.lime),
@@ -304,9 +297,20 @@ class MatchCard extends StatelessWidget {
                   ]),
                 ),
                 const SizedBox(width: 8),
-                Expanded(child: Column(children: [teamRow(m.home, homeLoses), teamRow(m.away, awayLoses)])),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    teamRow(g.home, homeLoses),
+                    teamRow(g.away, awayLoses),
+                    if (pre && g.status.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 34, top: 2),
+                        child: Text(g.status,
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: C.muted)),
+                      ),
+                  ]),
+                ),
                 const SizedBox(width: 8),
-                Column(children: [score(m.homeGoals, m.homePens, homeLoses), score(m.awayGoals, m.awayPens, awayLoses)]),
+                Column(children: [score(g.homeScore, homeLoses), score(g.awayScore, awayLoses)]),
               ]),
             ),
           ),

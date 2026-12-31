@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import 'config.dart';
 import 'screens/shell.dart';
 import 'services/ads.dart';
-import 'services/notifications.dart';
 import 'state.dart';
 import 'theme.dart';
 
@@ -17,7 +16,7 @@ Future<void> main() async {
     systemNavigationBarIconBrightness: Brightness.light,
   ));
   final state = AppState();
-  await Future.wait([state.load(), Reminders.init()]);
+  await state.load();
   runApp(ScoreLineApp(state: state));
   // Consent form and ad SDK start after the first frame so launch stays fast.
   Ads.init();

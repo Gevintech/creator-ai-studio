@@ -1,15 +1,94 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+import '../config.dart';
 
 import '../state.dart';
 import '../theme.dart';
+import '../widgets/common.dart';
 import 'following_screen.dart';
 import 'leagues_screen.dart';
 import 'matches_screen.dart';
 import 'more_screen.dart';
 
-/// Four tabs with the floating bottom bar from the design.
-class Shell extends StatelessWidget {
+/// Starts the score poller, stops it in the background, and shows the maintenance
+/// or update screen when the admin turns those on.
+class Shell extends StatefulWidget {
   const Shell({super.key});
+  @override
+  State<Shell> createState() => _ShellState();
+}
+
+class _ShellState extends State<Shell> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppScope.read(context).resume();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final s = AppScope.read(context);
+    if (state == AppLifecycleState.resumed) {
+      s.resume();
+    } else if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      s.pause();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppScope.of(context);
+    final cfg = s.settings;
+    if (cfg.maintenance) {
+      return BlockScreen(icon: Icons.construction_rounded, title: 'Back soon', body: cfg.maintenanceMessage);
+    }
+    if (AppConfig.buildNumber > 0 && AppConfig.buildNumber < cfg.minVersionCode) {
+      return BlockScreen(
+        icon: Icons.system_update_rounded,
+        title: 'Update required',
+        body: cfg.updateMessage,
+        action: 'Update',
+        onAction: () => launchUrl(Uri.parse(AppConfig.playStoreUrl), mode: LaunchMode.externalApplication),
+      );
+    }
+    return const _Tabs();
+  }
+}
+
+class BlockScreen extends StatelessWidget {
+  const BlockScreen({super.key, required this.icon, required this.title, required this.body, this.action, this.onAction});
+  final IconData icon;
+  final String title;
+  final String body;
+  final String? action;
+  final VoidCallback? onAction;
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            child: MessageView(icon: icon, title: title, body: body, action: action, onAction: onAction),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Four tabs with the floating bottom bar from the design.
+class _Tabs extends StatelessWidget {
+  const _Tabs();
 
   static const _tabs = [
     (Icons.sports_soccer_rounded, 'Matches'),

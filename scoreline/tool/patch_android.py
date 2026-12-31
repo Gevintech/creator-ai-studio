@@ -33,23 +33,6 @@ if "android.permission.INTERNET" not in manifest:
         manifest,
         count=1,
     )
-for perm in ["android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED", "android.permission.VIBRATE"]:
-    if perm not in manifest:
-        manifest = re.sub(r"(<manifest[^>]*>)", rf'\1\n    <uses-permission android:name="{perm}"/>', manifest, count=1)
-if "ScheduledNotificationReceiver" not in manifest:
-    receivers = (
-        '\n        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ActionBroadcastReceiver" />'
-        '\n        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />'
-        '\n        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">'
-        '\n            <intent-filter>'
-        '\n                <action android:name="android.intent.action.BOOT_COMPLETED"/>'
-        '\n                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>'
-        '\n                <action android:name="android.intent.action.QUICKBOOT_POWERON" />'
-        '\n                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>'
-        '\n            </intent-filter>'
-        '\n        </receiver>'
-    )
-    manifest = manifest.replace("</application>", receivers + "\n    </application>", 1)
 if "com.google.android.gms.ads.APPLICATION_ID" not in manifest:
     manifest = manifest.replace(
         "</application>",

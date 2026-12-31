@@ -48,22 +48,16 @@ class MoreScreen extends StatelessWidget {
           child: Text('More', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
         ),
         card([
-          tile(
-            Icons.notifications_active_rounded,
-            'Kick-off reminders',
-            sub: '10 minutes before matches you star',
-            trailing: Switch(value: s.remindersOn, onChanged: s.setRemindersOn),
-          ),
-        ]),
-        card([
           tile(Icons.star_rate_rounded, 'Rate ${AppConfig.appName}', onTap: () => _open(context, Uri.parse(AppConfig.playStoreUrl))),
           tile(Icons.mail_rounded, 'Contact support',
               onTap: () => _open(
                     context,
-                    Uri(scheme: 'mailto', path: AppConfig.supportEmail, queryParameters: {'subject': '${AppConfig.appName} feedback'}),
+                    Uri(scheme: 'mailto', path: s.settings.supportEmail, queryParameters: {'subject': '${AppConfig.appName} feedback'}),
                   )),
           tile(Icons.privacy_tip_rounded, 'Privacy policy',
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PrivacyScreen()))),
+              onTap: () => s.settings.privacyUrl.startsWith('https://')
+                  ? _open(context, Uri.parse(s.settings.privacyUrl))
+                  : Navigator.of(context).push(MaterialPageRoute(builder: (_) => PrivacyScreen(email: s.settings.supportEmail)))),
           ValueListenableBuilder<bool>(
             valueListenable: Ads.privacyOptionsRequired,
             builder: (_, required, _) => required
@@ -74,7 +68,7 @@ class MoreScreen extends StatelessWidget {
         const Padding(
           padding: EdgeInsets.fromLTRB(20, 4, 20, 0),
           child: Text(
-            '${AppConfig.appName} ${AppConfig.version}\nScores and statistics provided by API-Football. '
+            '${AppConfig.appName} ${AppConfig.version}\n'
             'Not affiliated with any league, club or federation.',
             style: TextStyle(color: C.muted, fontSize: 12, height: 1.5),
           ),
@@ -86,19 +80,20 @@ class MoreScreen extends StatelessWidget {
 }
 
 class PrivacyScreen extends StatelessWidget {
-  const PrivacyScreen({super.key});
+  const PrivacyScreen({super.key, required this.email});
+  final String email;
 
-  static const sections = [
+  List<(String, String)> get sections => [
     (
       'What stays on your phone',
-      'The teams you follow, your kick-off reminders and your settings are saved only on this phone. '
+      'The teams you follow and your settings are saved only on this phone. '
           'There is no account, and we do not collect your name, email or contacts.'
     ),
     (
       'Scores',
-      'To show scores the app asks our server for match data. These requests contain the date and match you '
-          'are viewing, not who you are. Like any web server it briefly sees your IP address to reply; we do not '
-          'keep it or build a profile from it.'
+      'To show scores and app settings the app asks our servers for public data. These requests contain the '
+          'competition you are viewing, not who you are. Like any web server they briefly see your IP address to '
+          'reply; we do not keep it or build a profile from it.'
     ),
     (
       'Ads',
@@ -109,16 +104,12 @@ class PrivacyScreen extends StatelessWidget {
           'Google\'s policy: https://policies.google.com/technologies/ads'
     ),
     (
-      'Notifications',
-      'Kick-off reminders are created on your phone. You can turn them off in More or in your phone settings.'
-    ),
-    (
       'Children',
       'The app is not directed at children under 13.'
     ),
     (
       'Contact',
-      'Questions about privacy: ${AppConfig.supportEmail}'
+      'Questions about privacy: $email'
     ),
   ];
 
