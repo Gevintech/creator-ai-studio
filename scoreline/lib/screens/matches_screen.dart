@@ -116,7 +116,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
     return SafeArea(
       bottom: false,
       child: RefreshIndicator(
-        color: C.lime,
+        color: C.accent,
         backgroundColor: C.card2,
         onRefresh: sc.refresh,
         child: ListView(physics: const AlwaysScrollableScrollPhysics(), children: items),
@@ -157,13 +157,13 @@ class _MatchesScreenState extends State<MatchesScreen> {
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Text(allLeagues[league] ?? league, style: const TextStyle(color: C.muted2, fontWeight: FontWeight.w600)),
-              const Icon(Icons.expand_more_rounded, size: 18, color: C.muted2),
+              Text(allLeagues[league] ?? league, style: TextStyle(color: C.muted2, fontWeight: FontWeight.w600)),
+              Icon(Icons.expand_more_rounded, size: 18, color: C.muted2),
               if (league != 'all') ...[
                 const SizedBox(width: 6),
                 InkWell(
                   onTap: () => s.scores.setLeague('all'),
-                  child: const Text('Show all', style: TextStyle(color: C.lime, fontWeight: FontWeight.w700, fontSize: 12)),
+                  child: Text('Show all', style: TextStyle(color: C.accent, fontWeight: FontWeight.w700, fontSize: 12)),
                 ),
               ],
             ]),
@@ -182,8 +182,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
         onChanged: (_) => setState(() {}),
         decoration: InputDecoration(
           hintText: 'Search teams or competitions',
-          hintStyle: const TextStyle(color: C.muted),
-          prefixIcon: const Icon(Icons.search_rounded, color: C.muted),
+          hintStyle: TextStyle(color: C.muted),
+          prefixIcon: Icon(Icons.search_rounded, color: C.muted),
           filled: true,
           fillColor: C.card,
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -251,7 +251,7 @@ class AppTitle extends StatelessWidget {
     return Text.rich(
       TextSpan(children: [
         TextSpan(text: split > 0 ? name.substring(0, split) : name),
-        if (split > 0) TextSpan(text: name.substring(split), style: const TextStyle(color: C.lime)),
+        if (split > 0) TextSpan(text: name.substring(split), style: TextStyle(color: C.accent)),
       ]),
       style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.8),
     );
@@ -270,12 +270,12 @@ class _DelayedBanner extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(color: C.amber.withValues(alpha: 0.10), borderRadius: BorderRadius.circular(14)),
       child: Row(children: [
-        const Icon(Icons.schedule_rounded, size: 16, color: C.amber),
+        Icon(Icons.schedule_rounded, size: 16, color: C.amber),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             '${failed ? 'Connection lost. ' : ''}Scores may be delayed${t == null ? '' : ' · updated ${hhmm(t)}'}',
-            style: const TextStyle(fontSize: 12, color: C.amber, fontWeight: FontWeight.w600),
+            style: TextStyle(fontSize: 12, color: C.amber, fontWeight: FontWeight.w600),
           ),
         ),
       ]),
@@ -296,27 +296,27 @@ class _AnnouncementCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(18),
-        gradient: const LinearGradient(colors: [Color(0xFF1F3D17), C.card]),
+        gradient: LinearGradient(colors: [C.heroA, C.card]),
       ),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.campaign_rounded, color: C.lime, size: 20)),
+        Padding(padding: EdgeInsets.only(top: 2), child: Icon(Icons.campaign_rounded, color: C.accent, size: 20)),
         const SizedBox(width: 10),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             if (a.title.isNotEmpty) Text(a.title, style: const TextStyle(fontWeight: FontWeight.w700)),
             if (a.body.isNotEmpty) ...[
               const SizedBox(height: 3),
-              Text(a.body, style: const TextStyle(color: C.muted2, fontSize: 13, height: 1.35)),
+              Text(a.body, style: TextStyle(color: C.muted2, fontSize: 13, height: 1.35)),
             ],
             if (canOpen)
               TextButton(
-                style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: C.lime),
+                style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: C.accent),
                 onPressed: () => launchUrl(link, mode: LaunchMode.externalApplication),
                 child: const Text('Open', style: TextStyle(fontWeight: FontWeight.w700)),
               ),
           ]),
         ),
-        IconButton(onPressed: onClose, tooltip: 'Dismiss', icon: const Icon(Icons.close_rounded, size: 18, color: C.muted)),
+        IconButton(onPressed: onClose, tooltip: 'Dismiss', icon: Icon(Icons.close_rounded, size: 18, color: C.muted)),
       ]),
     );
   }

@@ -84,7 +84,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: scoreline-${{ github.run_number }}
-          name: ScoreLine 2.1.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
+          name: ScoreLine 2.2.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
           body: Signed release build of ScoreLine (package com.creatorai.pro). Upload app-release.aab to Play Console; app-release.apk is for direct install testing.
           files: |
             scoreline/build/app/outputs/flutter-apk/app-release.apk

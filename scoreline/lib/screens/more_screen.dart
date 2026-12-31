@@ -5,6 +5,7 @@ import '../config.dart';
 import '../services/ads.dart';
 import '../state.dart';
 import '../theme.dart';
+import '../widgets/common.dart';
 import 'shell.dart';
 
 class MoreScreen extends StatelessWidget {
@@ -27,11 +28,11 @@ class MoreScreen extends StatelessWidget {
             width: 38,
             height: 38,
             decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(12)),
-            child: Icon(icon, size: 20, color: C.lime),
+            child: Icon(icon, size: 20, color: C.accent),
           ),
           title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-          subtitle: sub == null ? null : Text(sub, style: const TextStyle(color: C.muted, fontSize: 12)),
-          trailing: trailing ?? (onTap == null ? null : const Icon(Icons.chevron_right_rounded, color: C.muted)),
+          subtitle: sub == null ? null : Text(sub, style: TextStyle(color: C.muted, fontSize: 12)),
+          trailing: trailing ?? (onTap == null ? null : Icon(Icons.chevron_right_rounded, color: C.muted)),
           onTap: onTap,
         );
     Widget card(List<Widget> children) => Container(
@@ -47,6 +48,23 @@ class MoreScreen extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(20, 16, 20, 14),
           child: Text('More', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
         ),
+        card([
+          tile(Icons.palette_rounded, 'Appearance', sub: s.isLight ? 'White theme' : 'Dark theme'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Row(children: [
+              for (final (choice, label) in const [
+                (ThemeChoice.system, 'Auto'),
+                (ThemeChoice.light, 'White'),
+                (ThemeChoice.dark, 'Dark'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: PillButton(label: label, selected: s.themeChoice == choice, onTap: () => s.setTheme(choice)),
+                ),
+            ]),
+          ),
+        ]),
         card([
           tile(Icons.star_rate_rounded, 'Rate ${AppConfig.appName}', onTap: () => _open(context, Uri.parse(AppConfig.playStoreUrl))),
           tile(Icons.mail_rounded, 'Contact support',
@@ -65,7 +83,7 @@ class MoreScreen extends StatelessWidget {
                 : const SizedBox.shrink(),
           ),
         ]),
-        const Padding(
+        Padding(
           padding: EdgeInsets.fromLTRB(20, 4, 20, 0),
           child: Text(
             '${AppConfig.appName} ${AppConfig.version}\n'
@@ -123,7 +141,7 @@ class PrivacyScreen extends StatelessWidget {
           for (final (title, body) in sections) ...[
             Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
-            SelectableText(body, style: const TextStyle(color: C.muted2, height: 1.5)),
+            SelectableText(body, style: TextStyle(color: C.muted2, height: 1.5)),
             const SizedBox(height: 18),
           ],
         ],

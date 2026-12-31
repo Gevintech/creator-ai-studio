@@ -36,6 +36,11 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   }
 
   @override
+  void didChangePlatformBrightness() {
+    AppScope.read(context).setPlatformBrightness(WidgetsBinding.instance.platformDispatcher.platformBrightness);
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final s = AppScope.read(context);
     if (state == AppLifecycleState.resumed) {
@@ -118,7 +123,7 @@ class _Tabs extends StatelessWidget {
             decoration: BoxDecoration(
               color: C.card2.withValues(alpha: 0.96),
               borderRadius: BorderRadius.circular(24),
-              boxShadow: const [BoxShadow(color: Color(0xAA000000), blurRadius: 30, offset: Offset(0, 10))],
+              boxShadow: [BoxShadow(color: C.shadow, blurRadius: 30, offset: const Offset(0, 10))],
             ),
             child: Material(
               type: MaterialType.transparency,
@@ -129,14 +134,14 @@ class _Tabs extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                       onTap: () => s.setTab(i),
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(_tabs[i].$1, size: 23, color: s.tab == i ? C.lime : const Color(0xFF6D7887)),
+                        Icon(_tabs[i].$1, size: 23, color: s.tab == i ? C.accent : C.navIdle),
                         const SizedBox(height: 3),
                         Text(
                           _tabs[i].$2,
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: s.tab == i ? FontWeight.w700 : FontWeight.w500,
-                            color: s.tab == i ? C.lime : const Color(0xFF6D7887),
+                            color: s.tab == i ? C.accent : C.navIdle,
                           ),
                         ),
                       ]),

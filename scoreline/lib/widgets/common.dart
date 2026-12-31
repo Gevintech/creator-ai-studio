@@ -55,9 +55,9 @@ class PillButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fg = selected && !outlined ? C.bg : (selected ? C.text : C.muted2);
+    final fg = selected && !outlined ? C.onLime : (selected ? C.text : C.muted2);
     return Material(
-      color: selected ? (outlined ? const Color(0xFF1C2530) : C.lime) : C.card,
+      color: selected ? (outlined ? C.selected : C.lime) : C.card,
       shape: StadiumBorder(side: outlined && selected ? BorderSide(color: C.lime.withValues(alpha: 0.35)) : BorderSide.none),
       child: InkWell(
         customBorder: const StadiumBorder(),
@@ -98,19 +98,19 @@ class MessageView extends StatelessWidget {
           width: 64,
           height: 64,
           decoration: BoxDecoration(color: C.card, borderRadius: BorderRadius.circular(20)),
-          child: Icon(icon, color: C.lime, size: 30),
+          child: Icon(icon, color: C.accent, size: 30),
         ),
         const SizedBox(height: 16),
         Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
         if (body != null) ...[
           const SizedBox(height: 6),
-          Text(body!, textAlign: TextAlign.center, style: const TextStyle(color: C.muted, height: 1.4)),
+          Text(body!, textAlign: TextAlign.center, style: TextStyle(color: C.muted, height: 1.4)),
         ],
         if (action != null) ...[
           const SizedBox(height: 18),
           FilledButton(
             onPressed: onAction,
-            style: FilledButton.styleFrom(backgroundColor: C.lime, foregroundColor: C.bg, shape: const StadiumBorder()),
+            style: FilledButton.styleFrom(backgroundColor: C.lime, foregroundColor: C.onLime, shape: const StadiumBorder()),
             child: Text(action!, style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ],
@@ -136,7 +136,7 @@ class SquareIcon extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
-          child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 20, color: active ? C.bg : C.text)),
+          child: SizedBox(width: 42, height: 42, child: Icon(icon, size: 20, color: active ? C.onLime : C.text)),
         ),
       ),
     );
@@ -197,7 +197,7 @@ class LeagueHeader extends StatelessWidget {
           child: Text(label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.muted2)),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.muted2)),
         ),
       ]),
     );
@@ -211,7 +211,7 @@ class DelayedTag extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
         decoration: BoxDecoration(color: C.amber.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(6)),
-        child: const Text('DELAYED', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: C.amber, letterSpacing: 0.4)),
+        child: Text('DELAYED', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w800, color: C.amber, letterSpacing: 0.4)),
       );
 }
 
@@ -267,7 +267,7 @@ class GameCard extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
             color: C.card,
-            gradient: live ? const LinearGradient(colors: [Color(0xFF16202A), C.card]) : null,
+            gradient: live ? LinearGradient(colors: [C.liveCard, C.card]) : null,
             border: live ? Border(left: BorderSide(color: delayed ? C.amber : C.lime, width: 3)) : null,
           ),
           child: InkWell(
@@ -280,19 +280,19 @@ class GameCard extends StatelessWidget {
                   width: 50,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
                     if (pre)
-                      const Icon(Icons.schedule_rounded, size: 18, color: C.muted)
+                      Icon(Icons.schedule_rounded, size: 18, color: C.muted)
                     else
                       Text(
                         g.label,
                         textAlign: TextAlign.center,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: live ? (delayed ? C.amber : C.lime) : C.muted),
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: live ? (delayed ? C.amber : C.accent) : C.muted),
                       ),
                     if (live) ...[const SizedBox(height: 6), delayed ? const DelayedTag() : const LiveDot()],
                     if (favorite && !live) ...[
                       const SizedBox(height: 4),
-                      const Icon(Icons.star_rounded, size: 13, color: C.lime),
+                      Icon(Icons.star_rounded, size: 13, color: C.accent),
                     ],
                   ]),
                 ),
@@ -305,7 +305,7 @@ class GameCard extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(left: 34, top: 2),
                         child: Text(g.status,
-                            maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: C.muted)),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: C.muted)),
                       ),
                   ]),
                 ),

@@ -29,7 +29,7 @@ class MatchScreen extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () => s.toggleTeam(team),
               style: OutlinedButton.styleFrom(
-                foregroundColor: s.follows(team) ? C.bg : C.text,
+                foregroundColor: s.follows(team) ? C.onLime : C.text,
                 backgroundColor: s.follows(team) ? C.lime : C.card,
                 side: BorderSide.none,
                 shape: const StadiumBorder(),
@@ -48,10 +48,10 @@ class MatchScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(6, 6, 6, 22),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(28),
-              gradient: const RadialGradient(
+              gradient: RadialGradient(
                 center: Alignment.topCenter,
                 radius: 1.3,
-                colors: [Color(0xFF1F3D17), Color(0xFF0F1A12), C.bg],
+                colors: [C.heroA, C.heroB, C.bg],
                 stops: [0, 0.55, 1],
               ),
             ),
@@ -59,11 +59,11 @@ class MatchScreen extends StatelessWidget {
               Row(children: [
                 IconButton(
                   onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: C.muted2),
+                  icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18, color: C.muted2),
                   tooltip: 'Back',
                 ),
                 Expanded(
-                  child: Text(g.league, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: C.muted2)),
+                  child: Text(g.league, textAlign: TextAlign.center, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: C.muted2)),
                 ),
                 const SizedBox(width: 48),
               ]),
@@ -88,7 +88,7 @@ class MatchScreen extends StatelessWidget {
               if (g.state == GameState.pre && g.status.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 14),
-                  child: Text(g.status, textAlign: TextAlign.center, style: const TextStyle(color: C.muted2, fontSize: 13)),
+                  child: Text(g.status, textAlign: TextAlign.center, style: TextStyle(color: C.muted2, fontSize: 13)),
                 ),
             ]),
           ),
@@ -109,7 +109,7 @@ class MatchScreen extends StatelessWidget {
                       GameState.pre => 'The score appears here once the match kicks off.',
                     },
               textAlign: TextAlign.center,
-              style: const TextStyle(color: C.muted, fontSize: 12),
+              style: TextStyle(color: C.muted, fontSize: 12),
             ),
           ),
           const SizedBox(height: 8),
@@ -133,8 +133,8 @@ class _StatusPill extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(20)),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
-          if (!delayed) ...[const LiveDot(color: C.bg, size: 6), const SizedBox(width: 6)],
-          Text('${delayed ? 'DELAYED' : 'LIVE'} ${g.label}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: C.bg)),
+          if (!delayed) ...[LiveDot(color: C.onLime, size: 6), const SizedBox(width: 6)],
+          Text('${delayed ? 'DELAYED' : 'LIVE'} ${g.label}', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: delayed && C.light ? Colors.white : C.onLime)),
         ]),
       );
     }
@@ -143,7 +143,7 @@ class _StatusPill extends StatelessWidget {
       decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(20)),
       child: Text(
         g.state == GameState.post ? (g.label == 'FT' ? 'Full time' : g.label) : 'Not started',
-        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.muted2),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: C.muted2),
       ),
     );
   }

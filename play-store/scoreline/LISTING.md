@@ -1,6 +1,6 @@
 # ScoreLine – Google Play listing
 
-Package: `com.creatorai.pro` (replaces Creator Ai). Upload: `app-release.aab` from release **scoreline-3** (version 2.1.0, code 2003).
+Package: `com.creatorai.pro` (replaces Creator Ai). Upload: `app-release.aab` from the newest **scoreline-N** release (version 2.2.0).
 
 ## Main store listing
 
@@ -34,8 +34,10 @@ Scores from the biggest competitions refresh every 20 seconds, so you always kno
 🏆 TOP COMPETITIONS
 Premier League, Championship, La Liga, Serie A, Bundesliga, Ligue 1, Eredivisie, Primeira Liga, Süper Lig, Saudi Pro League, MLS, Liga MX, Brasileirão, Liga Profesional Argentina, Champions League and Europa League.
 
+🌗 DARK OR WHITE
+• Night-match dark theme or a clean white theme – or let it follow your phone
+
 ⚡ BUILT TO BE LIGHT
-• Dark, easy-on-the-eyes design
 • Search any team or competition
 • Clear “delayed” marker if scores ever lag, so you're never misled
 • Small download, no sign-up, free
@@ -50,13 +52,13 @@ ScoreLine is an independent app and is not affiliated with, endorsed by or conne
 |---|---|
 | App icon 512×512 | `icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (2–8) | `screenshot-1-live-scores.png` … `screenshot-5-leagues.png` (1080×1920) |
+| Phone screenshots (2–8) | `screenshot-1-live-scores.png` … `screenshot-6-leagues.png` (1080×1920, in order) |
 
 Screenshots use made-up team names so they are safe to publish.
 
 **Release notes** (What's new)
 ```
-Welcome to ScoreLine – live football scores from the top leagues, updated every 20 seconds. Follow your teams, filter live games and see results at a glance.
+Welcome to ScoreLine – live football scores from the top leagues, updated every 20 seconds. Follow your teams, filter live games, and choose a dark or white theme.
 ```
 
 ## Store settings

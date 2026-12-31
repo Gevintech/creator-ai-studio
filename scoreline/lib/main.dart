@@ -9,12 +9,6 @@ import 'theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: Brightness.light,
-    systemNavigationBarColor: C.bg,
-    systemNavigationBarIconBrightness: Brightness.light,
-  ));
   final state = AppState();
   await state.load();
   runApp(ScoreLineApp(state: state));
@@ -29,11 +23,27 @@ class ScoreLineApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppScope(
       notifier: state,
-      child: MaterialApp(
-        title: AppConfig.appName,
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(),
-        home: const Shell(),
+      child: ListenableBuilder(
+        listenable: state,
+        builder: (context, _) {
+          final light = state.isLight;
+          final icons = light ? Brightness.dark : Brightness.light;
+          SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
+            statusBarColor: Colors.transparent,
+            statusBarIconBrightness: icons,
+            statusBarBrightness: light ? Brightness.light : Brightness.dark,
+            systemNavigationBarColor: C.bg,
+            systemNavigationBarIconBrightness: icons,
+          ));
+          // Colours are read while building, so a theme change rebuilds the whole app.
+          return MaterialApp(
+            key: ValueKey(light),
+            title: AppConfig.appName,
+            debugShowCheckedModeBanner: false,
+            theme: buildTheme(),
+            home: const Shell(),
+          );
+        },
       ),
     );
   }

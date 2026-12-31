@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:scoreline/main.dart';
 import 'package:scoreline/screens/more_screen.dart';
 import 'package:scoreline/screens/shell.dart';
 import 'package:scoreline/services/ads.dart';
@@ -165,5 +166,50 @@ void main() {
     await t.tap(find.text('Privacy policy'));
     await settle(t);
     expect(find.text('Ads'), findsOneWidget);
+  });
+
+  testWidgets('white theme: chosen in More, saved, and every tab renders', (t) async {
+    addTearDown(() => C.light = false);
+    final feed = FakeFeed()..games = sample;
+    Ads.enabled = false;
+    t.view.physicalSize = const Size(1080, 2340);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({'theme': 'dark'});
+    final s = AppState(scores: ScoresController(client: feed.client), remote: Remote(client: remoteClient(null)));
+    await t.runAsync(() => s.load());
+    addTearDown(s.pause);
+    await t.pumpWidget(ScoreLineApp(state: s));
+    await settle(t);
+    expect(C.light, isFalse);
+    await t.tap(find.text('More').last);
+    await settle(t);
+    await t.tap(find.text('White'));
+    await settle(t);
+    expect(s.isLight, isTrue);
+    expect(C.light, isTrue);
+    expect(Theme.of(t.element(find.text('Appearance'))).brightness, Brightness.light);
+    expect((await SharedPreferences.getInstance()).getString('theme'), 'light');
+    for (final name in ['Matches', 'Leagues', 'Following']) {
+      await t.tap(find.text(name).last);
+      await settle(t);
+    }
+    await t.tap(find.text('Matches').last);
+    await settle(t);
+    await t.tap(find.text('Northbridge'));
+    await settle(t);
+    expect(find.text('2 – 1'), findsOneWidget);
+  });
+
+  testWidgets('Auto follows the phone setting', (t) async {
+    addTearDown(() => C.light = false);
+    SharedPreferences.setMockInitialValues({});
+    final s = AppState(scores: ScoresController(client: FakeFeed().client), remote: Remote(client: remoteClient(null)));
+    await t.runAsync(() => s.load());
+    expect(s.themeChoice, ThemeChoice.system);
+    s.setPlatformBrightness(Brightness.light);
+    expect(C.light, isTrue);
+    s.setPlatformBrightness(Brightness.dark);
+    expect(C.light, isFalse);
   });
 }

@@ -138,7 +138,7 @@ class _BannerSlotState extends State<BannerSlot> {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 6),
       padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(color: const Color(0xFF0F141A), borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
+      decoration: BoxDecoration(color: C.adBg, borderRadius: BorderRadius.circular(14), border: Border.all(color: C.line)),
       alignment: Alignment.center,
       child: SizedBox(width: ad.size.width.toDouble(), height: ad.size.height.toDouble(), child: AdWidget(ad: ad)),
     );

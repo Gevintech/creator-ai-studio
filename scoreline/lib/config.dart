@@ -2,7 +2,7 @@
 /// remote_settings.dart and edited from the ScoreLine Admin app.
 class AppConfig {
   static const appName = 'ScoreLine';
-  static const version = '2.1.0';
+  static const version = '2.2.0';
 
   /// Set by CI (--dart-define=BUILD_NUMBER=...). 0 in local runs and tests.
   static const buildNumber = int.fromEnvironment('BUILD_NUMBER');

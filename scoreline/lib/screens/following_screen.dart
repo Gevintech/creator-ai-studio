@@ -44,7 +44,7 @@ class FollowingScreen extends StatelessWidget {
                       s.toggleTeam(t);
                       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
                         content: Text('Unfollowed $t'),
-                        action: SnackBarAction(label: 'Undo', textColor: C.lime, onPressed: () => s.toggleTeam(t)),
+                        action: SnackBarAction(label: 'Undo', textColor: C.light ? C.lime : C.accent, onPressed: () => s.toggleTeam(t)),
                       ));
                     },
                     child: Container(
@@ -62,13 +62,13 @@ class FollowingScreen extends StatelessWidget {
               ],
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 6, 20, 0),
             child: Text('Long-press a team to unfollow', style: TextStyle(fontSize: 11, color: C.muted)),
           ),
           _label('Their games now'),
           if (games.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(20, 4, 20, 8),
               child: Text('Your teams are not in the live feed right now.', style: TextStyle(color: C.muted)),
             ),
@@ -82,6 +82,6 @@ class FollowingScreen extends StatelessWidget {
 
   Widget _label(String t) => Padding(
         padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
-        child: Text(t, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.muted2)),
+        child: Text(t, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.muted2)),
       );
 }
