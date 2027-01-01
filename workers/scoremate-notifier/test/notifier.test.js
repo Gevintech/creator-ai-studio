@@ -258,3 +258,14 @@ test('database helper calls fetch without binding it to itself (Workers "Illegal
   const db = new Rtdb('https://db.example', 't', strictFetch);
   assert.deepEqual(await db.get('notifier/status'), { ok: true });
 });
+
+test('football API goes through the service binding when there is one', async () => {
+  const { apiFetch } = await import('../src/index.js');
+  const seen = [];
+  const env = { API_URL: 'https://api.example', API: { fetch: async (req) => (seen.push(req.url), new Response('[]')) } };
+  await apiFetch(env, 'https://api.example/live', undefined, async () => assert.fail('public fetch used'));
+  assert.deepEqual(seen, ['https://api.example/live']);
+  let publicCalls = 0;
+  await apiFetch({ API_URL: 'https://api.example' }, 'https://api.example/live', undefined, async () => (publicCalls++, new Response('[]')));
+  assert.equal(publicCalls, 1);
+});

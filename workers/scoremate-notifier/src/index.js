@@ -18,6 +18,19 @@ const int = (v, d) => {
 const dayKey = (t) => new Date(t).toISOString().slice(0, 10).replace(/-/g, '');
 const list = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []);
 
+/**
+ * Calls the football API. Cloudflare does not let a Worker fetch another Worker of the
+ * same account through its workers.dev address (error 1042), so when the API Worker is
+ * bound as a service (wrangler.toml [[services]] binding = "API") that binding is used.
+ */
+export function apiFetch(env, url, init, fetchImpl = fetch) {
+  const base = String(env.API_URL || '').replace(/\/$/, '');
+  if (env.API && typeof env.API.fetch === 'function' && base && String(url).startsWith(base)) {
+    return env.API.fetch(new Request(url, init));
+  }
+  return fetchImpl(url, init);
+}
+
 /** Reads the service account secret, forgiving common paste mistakes. Throws a plain-words error. */
 export function readServiceAccount(raw) {
   let text = String(raw || '').trim();
@@ -49,7 +62,7 @@ export function readServiceAccount(raw) {
  * Returns no part of the key; only the project id, which is public anyway.
  */
 export async function check(env, fetchImpl = fetch) {
-  const out = { service: 'scoremate-notifier', key: '', project: '', google: '', database: '', lastRun: null, lastError: '', ok: false };
+  const out = { service: 'scoremate-notifier', key: '', project: '', google: '', database: '', api: '', lastRun: null, lastError: '', ok: false };
   let sa;
   try {
     sa = readServiceAccount(env.FIREBASE_SERVICE_ACCOUNT);
@@ -80,9 +93,26 @@ export async function check(env, fetchImpl = fetch) {
     out.database = 'OK: Firebase database reachable';
     out.lastRun = st && st.lastRun ? new Date(st.lastRun).toISOString() : null;
     out.lastError = (st && st.error) || '';
-    out.ok = true;
   } catch (e) {
     out.database = 'Database failed: ' + String(e.message || e);
+    return out;
+  }
+  const via = env.API && typeof env.API.fetch === 'function' ? 'service binding' : 'public address';
+  try {
+    const r = await apiFetch(env, `${String(env.API_URL || '').replace(/\/$/, '')}/live`, { headers: { accept: 'application/json' } }, fetchImpl);
+    const body = await r.text();
+    if (r.ok) {
+      let n = 0;
+      try {
+        n = Object.keys(snapshot(JSON.parse(body))).length;
+      } catch {}
+      out.api = `OK via ${via}: ${n} live match${n === 1 ? '' : 'es'} now`;
+      out.ok = true;
+    } else {
+      out.api = `Football API answered HTTP ${r.status} via ${via}: ${body.slice(0, 160)}`;
+    }
+  } catch (e) {
+    out.api = `Football API request failed via ${via}: ${String(e.message || e).slice(0, 160)}`;
   }
   return out;
 }
@@ -147,11 +177,14 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
   // 2. Match alerts.
   if (cfg.alertsEnabled !== false) {
     let snap = null;
+    let apiError = '';
     try {
-      const r = await fetchImpl(`${api}/live`, { headers: { accept: 'application/json' } });
+      const r = await apiFetch(env, `${api}/live`, { headers: { accept: 'application/json' } }, fetchImpl);
       if (r.ok) snap = snapshot(await r.json());
-    } catch {
+      else apiError = `Football API answered HTTP ${r.status}: ${(await r.text()).slice(0, 120)}`;
+    } catch (e) {
       snap = null;
+      apiError = `Football API request failed: ${String(e.message || e).slice(0, 160)}`;
     }
     status.apiOk = snap !== null;
     if (snap) {
@@ -163,7 +196,7 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
         if (!details.has(id)) {
           let d = null;
           try {
-            const r = await fetchImpl(`${api}/match/${encodeURIComponent(id)}`);
+            const r = await apiFetch(env, `${api}/match/${encodeURIComponent(id)}`, undefined, fetchImpl);
             if (r.ok) d = await r.json();
           } catch {
             d = null;
@@ -214,7 +247,7 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
       await db.put('notifier/state', next);
     } else {
       status.ok = false;
-      status.error = 'Football API did not answer; will retry next minute';
+      status.error = (apiError || 'Football API did not answer') + ' (will retry next minute)';
     }
   }
 
@@ -264,8 +297,8 @@ export default {
       const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScoreMate notifier check</title>
 <body style="font-family:sans-serif;background:#0a0e13;color:#e9eef3;padding:18px;line-height:1.4">
 <h2 style="color:${r.ok ? '#c6ff3d' : '#ffb020'}">${r.ok ? 'Notifier is set up' : 'Notifier needs a fix'}</h2>
-${row('1. Key', r.key)}${r.project ? row('Project', r.project) : ''}${r.google ? row('2. Google', r.google) : ''}${r.database ? row('3. Database', r.database) : ''}
-${r.ok ? row('Last run', r.lastRun || 'not yet (runs every minute)') + (r.lastError ? row('Last error', r.lastError) : '') : ''}</body>`;
+${row('1. Key', r.key)}${r.project ? row('Project', r.project) : ''}${r.google ? row('2. Google', r.google) : ''}${r.database ? row('3. Database', r.database) : ''}${r.api ? row('4. Football API', r.api) : ''}
+${r.database.startsWith('OK') ? row('Last run', r.lastRun || 'not yet (runs every minute)') + (r.lastError ? row('Last error', r.lastError) : '') : ''}</body>`;
       return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     }
     return new Response(JSON.stringify({ service: 'scoremate-notifier', ok: true, check: '/check' }), {
