@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/fixtures.dart';
 import '../models.dart';
 import '../remote_settings.dart';
 import '../services/ads.dart';
@@ -22,6 +23,12 @@ class MatchesScreen extends StatefulWidget {
 
 class _MatchesScreenState extends State<MatchesScreen> {
   MatchFilter _filter = MatchFilter.all;
+  int _day = 0; // -1 yesterday, 0 today, 1.. days ahead
+
+  DateTime get _date {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day + _day);
+  }
   bool _searching = false;
   final _search = TextEditingController();
 
@@ -51,7 +58,10 @@ class _MatchesScreenState extends State<MatchesScreen> {
     final sc = s.scores;
     final settings = s.settings;
     final hidden = settings.hidden.toSet();
-    final all = sc.games.where((g) => !hidden.contains(g.id)).toList();
+    // Today: the live feeds plus scheduled fixtures they don't list yet. Other days: the schedule.
+    final dayFixtures = s.fixtures.on(_date);
+    final base = _day == 0 ? Fixtures.mergeDay(sc.games, dayFixtures) : dayFixtures;
+    final all = base.where((g) => !hidden.contains(g.id)).toList();
     final shown = all.where((g) => _keep(s, g)).toList();
     final featuredIds = settings.featured.toSet();
     final featured = shown.where((g) => featuredIds.contains(g.id)).toList();
@@ -61,6 +71,17 @@ class _MatchesScreenState extends State<MatchesScreen> {
     for (final g in shown) {
       if (featuredIds.contains(g.id)) continue;
       groups.putIfAbsent(g.league, () => []).add(g);
+    }
+    // Within a competition: live first, then by kick-off time, finished last.
+    int phase(Game g) => g.isLive ? 0 : (g.state == GameState.pre ? 1 : 2);
+    for (final l in groups.values) {
+      l.sort((a, b) {
+        final p = phase(a) - phase(b);
+        if (p != 0) return p;
+        final ka = a.kickoff, kb = b.kickoff;
+        if (ka == null || kb == null) return ka == null ? (kb == null ? 0 : 1) : -1;
+        return ka.compareTo(kb);
+      });
     }
     final entries = groups.entries.toList();
     int rank(List<Game> l) => l.any((g) => g.isLive) ? 0 : (l.any((g) => g.state == GameState.pre) ? 1 : 2);
@@ -85,13 +106,14 @@ class _MatchesScreenState extends State<MatchesScreen> {
       if (_searching) _searchField(),
       if (settings.announcement.visible && s.dismissedAnnouncement != settings.announcement.id)
         _AnnouncementCard(a: settings.announcement, onClose: () => s.dismissAnnouncement(settings.announcement.id)),
+      _days(s),
       _chips(liveCount),
       if (s.scores.games.any(s.canPredict) || s.predictions.isNotEmpty) const PredictionsBanner(),
       if (sc.delayed) _DelayedBanner(fetchedAt: sc.fetchedAt, failed: sc.lastFailed),
     ];
-    if (sc.loading && !sc.lastFailed) {
+    if (_day == 0 && sc.loading && !sc.lastFailed && all.isEmpty) {
       items.add(const LoadingView());
-    } else if (sc.failedEmpty) {
+    } else if (_day == 0 && sc.failedEmpty && all.isEmpty) {
       items.add(const MessageView(
         icon: Icons.wifi_off_rounded,
         title: "Couldn't load scores",
@@ -107,7 +129,10 @@ class _MatchesScreenState extends State<MatchesScreen> {
         }
       }
       for (var i = 0; i < entries.length; i++) {
-        items.add(LeagueHeader(label: entries[i].key.isEmpty ? 'Other matches' : entries[i].key));
+        items.add(LeagueHeader(
+          label: entries[i].key.isEmpty ? 'Other matches' : entries[i].key,
+          badge: s.fixtures.leagueBadges[entries[i].value.first.leagueKey],
+        ));
         for (final g in entries[i].value) {
           items.add(_card(s, g));
         }
@@ -161,7 +186,11 @@ class _MatchesScreenState extends State<MatchesScreen> {
         ]),
         const SizedBox(height: 6),
         Text(
-          sc.loading ? 'Loading live scores…' : '${dayLabel(DateTime.now())}${t == null ? '' : ' · updated ${hhmm(t)}'}',
+          _day != 0
+              ? '${dayLabel(_date)} · kick-off times in your time zone'
+              : sc.loading
+                  ? 'Loading live scores…'
+                  : '${dayLabel(DateTime.now())}${t == null ? '' : ' · updated ${hhmm(t)}'}',
           style: TextStyle(color: C.muted2, fontWeight: FontWeight.w600, fontSize: 13),
         ),
       ]),
@@ -184,6 +213,51 @@ class _MatchesScreenState extends State<MatchesScreen> {
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
           border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
         ),
+      ),
+    );
+  }
+
+  /// Yesterday, Today, Tomorrow and the next days: tap to see that day's fixtures.
+  Widget _days(AppState s) {
+    final now = DateTime.now();
+    String short(int d) {
+      final day = DateTime(now.year, now.month, now.day + d);
+      if (d >= -1 && d <= 1) return dayLabel(day);
+      const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      return '${names[day.weekday - 1]} ${day.day}';
+    }
+
+    return SizedBox(
+      height: 42,
+      child: ListView(
+        key: const ValueKey('days'),
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 0, 12, 10),
+        children: [
+          for (var d = -1; d <= 7; d++)
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: InkWell(
+                key: ValueKey('day$d'),
+                borderRadius: BorderRadius.circular(10),
+                onTap: () => setState(() {
+                  _day = d;
+                  if (d != 0 && _filter == MatchFilter.live) _filter = MatchFilter.all;
+                }),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: _day == d ? C.lime : C.card,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _day == d ? C.lime : C.line),
+                  ),
+                  child: Text(short(d),
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: _day == d ? C.onLime : C.text)),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -215,6 +289,13 @@ class _MatchesScreenState extends State<MatchesScreen> {
   Widget _empty(bool feedEmpty) {
     if (_search.text.trim().isNotEmpty) {
       return const MessageView(icon: Icons.search_off_rounded, title: 'No matches found', body: 'Try another team name.');
+    }
+    if (feedEmpty && _day != 0) {
+      return const MessageView(
+        icon: Icons.event_busy_rounded,
+        title: 'No big matches this day',
+        body: 'Fixtures of the main competitions appear here with their kick-off times.',
+      );
     }
     if (feedEmpty) {
       return const MessageView(

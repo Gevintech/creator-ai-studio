@@ -8,7 +8,8 @@ export 'remote_settings.dart' show LeagueRef;
 
 enum GameState { pre, live, post }
 
-enum Source { primary, backup }
+/// primary: main API (live), backup: backup feed, fixture: the schedule from our worker.
+enum Source { primary, backup, fixture }
 
 String _s(Object? v) => v == null ? '' : '$v'.trim();
 int _n(Object? v) => v is num ? v.toInt() : int.tryParse(_s(v)) ?? 0;
@@ -144,6 +145,7 @@ class Game {
 
   bool get isLive => state == GameState.live;
   bool get isPrimary => source == Source.primary;
+  bool get isFixture => source == Source.fixture;
 
   /// Postponed, cancelled, abandoned...: no score to show.
   bool get isStopped => _stopped.contains(status.toUpperCase());
@@ -168,7 +170,7 @@ class Game {
         return st.isNotEmpty && st.length <= 7 ? st : 'FT';
       case GameState.pre:
         final k = kickoff;
-        if (k != null && isPrimary) return hhmm(k);
+        if (k != null && (isPrimary || isFixture)) return hhmm(k);
         return status;
     }
   }

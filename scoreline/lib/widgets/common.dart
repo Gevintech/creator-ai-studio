@@ -185,7 +185,9 @@ class TeamBadge extends StatelessWidget {
             width: size,
             height: size,
             fit: BoxFit.contain,
-            fadeInDuration: const Duration(milliseconds: 180),
+            // Decode at the size drawn (crests are up to 350 px): less memory, faster lists.
+            memCacheWidth: (size * 3).round(),
+            fadeInDuration: const Duration(milliseconds: 120),
             placeholder: (_, _) => _initials(),
             errorWidget: (_, _, _) => _initials(),
           ),
@@ -215,9 +217,11 @@ class TeamBadge extends StatelessWidget {
 
 /// Header above a league's games.
 class LeagueHeader extends StatelessWidget {
-  const LeagueHeader({super.key, required this.label, this.icon});
+  const LeagueHeader({super.key, required this.label, this.icon, this.badge});
   final String label;
   final IconData? icon;
+  final String? badge; // competition crest
+
   @override
   Widget build(BuildContext context) {
     return Padding(
@@ -228,7 +232,18 @@ class LeagueHeader extends StatelessWidget {
           height: 24,
           alignment: Alignment.center,
           decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(7), border: Border.all(color: C.line)),
-          child: Icon(icon ?? Icons.emoji_events_rounded, size: 14, color: C.accent),
+          child: badge != null && badge!.startsWith('https://') && Logos.enabled
+              ? Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: CachedNetworkImage(
+                    imageUrl: Logos.sized(badge!, 24),
+                    memCacheWidth: 64,
+                    fadeInDuration: Duration.zero,
+                    errorWidget: (_, _, _) => Icon(icon ?? Icons.emoji_events_rounded, size: 14, color: C.accent),
+                    placeholder: (_, _) => Icon(icon ?? Icons.emoji_events_rounded, size: 14, color: C.accent),
+                  ),
+                )
+              : Icon(icon ?? Icons.emoji_events_rounded, size: 14, color: C.accent),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -319,7 +334,7 @@ class GameCard extends StatelessWidget {
                 SizedBox(
                   width: 50,
                   child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    if (pre && !g.isPrimary)
+                    if (pre && !g.isPrimary && !g.isFixture)
                       Icon(Icons.schedule_rounded, size: 18, color: C.muted)
                     else
                       Text(

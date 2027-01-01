@@ -37,7 +37,7 @@ class Logos {
 
   static const _maxPerMinute = 20;
   static DateTime _pausedUntil = DateTime.fromMillisecondsSinceEpoch(0);
-  static const _parallel = 2;
+  static const _parallel = 4;
   static const _retryMisses = Duration(days: 7);
 
   static Future<void> load() async {
@@ -62,6 +62,7 @@ class Logos {
   @visibleForTesting
   static void reset({http.Client? client}) {
     _cache.clear();
+    _known.clear();
     _queue.clear();
     _pending.clear();
     _recent.clear();
@@ -71,13 +72,51 @@ class Logos {
 
   static String _key(String name) => name.trim().toLowerCase();
 
+  /// Crests our worker already knows (from fixtures), keyed like the worker's teamKey.
+  static final Map<String, String> _known = {};
+
+  /// Same normalisation as the worker's teamKey(): lower case, accents off, letters and digits.
+  @visibleForTesting
+  static String teamKey(String name) {
+    const map = {
+      'á': 'a', 'à': 'a', 'ä': 'a', 'â': 'a', 'ã': 'a', 'å': 'a', 'é': 'e', 'è': 'e', 'ë': 'e', 'ê': 'e', //
+      'í': 'i', 'ì': 'i', 'ï': 'i', 'î': 'i', 'ı': 'i', 'ó': 'o', 'ò': 'o', 'ö': 'o', 'ô': 'o', 'õ': 'o', 'ø': 'o', //
+      'ú': 'u', 'ù': 'u', 'ü': 'u', 'û': 'u', 'ñ': 'n', 'ç': 'c', 'ş': 's', 'ğ': 'g', 'ł': 'l', 'đ': 'd', 'ž': 'z', //
+      'š': 's', 'č': 'c', 'ć': 'c', 'ß': 'ss', 'æ': 'ae',
+    };
+    final b = StringBuffer();
+    for (final c in name.toLowerCase().split('')) {
+      final m = map[c] ?? c;
+      if (RegExp(r'^[a-z0-9]+$').hasMatch(m)) b.write(m);
+    }
+    return b.toString();
+  }
+
+  /// Adds crests from the fixtures payload: those teams then show at once, no lookup.
+  static void addKnown(Map<String, String> byTeamKey) {
+    if (byTeamKey.isEmpty) return;
+    _known.addAll(byTeamKey);
+    changes.value++;
+  }
+
+  static String? _fromKnown(String name) {
+    if (_known.isEmpty) return null;
+    for (final v in variants(name)) {
+      final u = _known[teamKey(v)];
+      if (u != null) return u;
+    }
+    return null;
+  }
+
   /// The crest for [name], or null while unknown (a lookup is started) or when there is none.
   static String? urlFor(String name) {
     if (!enabled || !on || name.trim().isEmpty) return null;
     final k = _key(name);
     final e = _cache[k];
+    if (e != null && e.url.isNotEmpty) return e.url;
+    final known = _fromKnown(name);
+    if (known != null) return known;
     if (e != null) {
-      if (e.url.isNotEmpty) return e.url;
       if (DateTime.now().difference(e.at) < _retryMisses) return null;
     }
     if (_pending.add(k)) {

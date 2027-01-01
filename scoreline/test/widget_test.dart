@@ -254,7 +254,16 @@ void main() {
     await openTab(t, 'Leagues');
     await t.tap(find.text('Premier League'));
     await settle(t);
+    expect(find.text('TOP OF THE TABLE'), findsOneWidget); // Overview first
+    await t.dragUntilVisible(find.text('SEASON STATS'), find.byType(ListView).last, const Offset(0, -300));
+    expect(find.text('Best attack'), findsOneWidget);
+    await t.tap(find.text('Table'));
+    await settle(t);
     expect(find.text('Pts'), findsOneWidget);
+    for (final tab in ['Fixtures', 'Results', 'Players']) {
+      await t.tap(find.text(tab));
+      await settle(t);
+    }
     await t.pageBack();
     await settle(t);
     chip(t, 'Top players');

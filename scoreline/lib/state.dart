@@ -1,3 +1,4 @@
+import 'services/fixtures.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -30,8 +31,9 @@ class FollowedTeam {
 /// their alert choices. Nothing leaves the phone except push topic subscriptions;
 /// there is no account.
 class AppState extends ChangeNotifier {
-  AppState({ScoresController? scores, Remote? remote, PushService? push, FootballApi? api, Billing? billing})
+  AppState({ScoresController? scores, Remote? remote, PushService? push, FootballApi? api, Billing? billing, Fixtures? fixtures})
       : scores = scores ?? ScoresController(),
+        fixtures = fixtures ?? Fixtures(),
         billing = billing ?? NoBilling(),
         remote = remote ?? Remote(),
         push = push ?? NoPush(),
@@ -39,7 +41,11 @@ class AppState extends ChangeNotifier {
     this.scores.addListener(notifyListeners);
     this.scores.addListener(_settlePredictions);
     this.remote.addListener(_applySettings);
+    this.fixtures.addListener(notifyListeners);
   }
+
+  /// Upcoming fixtures with kick-off times (and crests) from our worker.
+  final Fixtures fixtures;
 
   final ScoresController scores;
   final Remote remote;
@@ -225,9 +231,13 @@ class AppState extends ChangeNotifier {
   void resume() {
     scores.start();
     remote.refresh();
+    fixtures.start(remote.settings);
   }
 
-  void pause() => scores.stop();
+  void pause() {
+    scores.stop();
+    fixtures.stop();
+  }
 
   // ---------- theme ----------
 
@@ -367,7 +377,8 @@ class AppState extends ChangeNotifier {
   int get exactHits => _predictions.values.where((p) => p.exact).length;
 
   /// Picks can be made or changed until kick-off.
-  bool canPredict(Game g) => g.state == GameState.pre && (g.kickoff == null || g.kickoff!.isAfter(DateTime.now()));
+  // Fixtures from the schedule can't be settled (their ids differ from the live feed's).
+  bool canPredict(Game g) => !g.isFixture && g.state == GameState.pre && (g.kickoff == null || g.kickoff!.isAfter(DateTime.now()));
 
   void predict(Game g, int h, int a) {
     if (!canPredict(g)) return;
@@ -496,6 +507,7 @@ class AppState extends ChangeNotifier {
     _billingEvents.close();
     _openMatch.close();
     scores.dispose();
+    fixtures.dispose();
     super.dispose();
   }
 }

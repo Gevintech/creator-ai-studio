@@ -74,7 +74,7 @@ Screenshots use made-up clubs, crests, players and headlines so they are safe to
 
 **Release notes** (What's new)
 ```
-New look: club crests, a stadium-style match header with team form and a clearer menu. New: predict the score, earn points, climb the ranks and keep your daily streak. Match stats unlock faster, and news opens inside the app.
+New: upcoming fixtures with exact kick-off times for the big leagues - pick a day at the top of Matches. League pages now have an overview, fixtures, results, season stats and star players. Club and league crests load much faster. Big-league goal alerts for everyone.
 ```
 
 ## Store settings
