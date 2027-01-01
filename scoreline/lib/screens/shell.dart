@@ -157,7 +157,11 @@ class _Tabs extends StatelessWidget {
                   Expanded(
                     child: InkWell(
                       borderRadius: BorderRadius.circular(20),
-                      onTap: () => s.setTab(i),
+                      onTap: () {
+                        if (i == index) return;
+                        s.setTab(i);
+                        Ads.onNavigate(context);
+                      },
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                         AnimatedContainer(
                           duration: const Duration(milliseconds: 220),

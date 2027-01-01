@@ -74,7 +74,7 @@ Screenshots use made-up clubs, crests, players and headlines so they are safe to
 
 **Release notes** (What's new)
 ```
-New look: club crests, a stadium-style match header with team form, clearer menu and bigger line-up and head-to-head cards. New: predict the score of upcoming matches, earn points, climb the ranks and keep your daily streak. News now opens inside the app, and goal alerts are easier to turn on.
+New look: club crests, a stadium-style match header with team form and a clearer menu. New: predict the score, earn points, climb the ranks and keep your daily streak. Match stats unlock faster, and news opens inside the app.
 ```
 
 ## Store settings

@@ -211,6 +211,11 @@ class AdsSection extends StatelessWidget {
       Group('Frequency', [
         NumberStepper('Full-screen ad every', cfg.interstitialEvery, 2, 50, (v) => s.set('interstitialEvery', v), unit: '', sub: 'matches opened'),
         NumberStepper('At least', cfg.interstitialGapMinutes, 1, 120, (v) => s.set('interstitialGapMinutes', v), unit: ' min', sub: 'between full-screen ads'),
+        Toggle('Ads while navigating', cfg.navAdsEnabled, on ? (v) => s.set('navAdsEnabled', v) : null, sub: 'Footer tabs: rewarded interstitial, then a normal one, in turn'),
+        NumberStepper('Navigation ad every', cfg.navAdEvery, 2, 30, (v) => s.set('navAdEvery', v), unit: '', sub: 'footer tab changes'),
+        NumberStepper('Navigation ads at least', cfg.navAdGapMinutes, 1, 120, (v) => s.set('navAdGapMinutes', v), unit: ' min', sub: 'after any full-screen ad'),
+        NumberStepper('Reward: all match details for', cfg.unlockAllMinutes, 15, 1440, (v) => s.set('unlockAllMinutes', v), unit: ' min', sub: 'after a rewarded interstitial'),
+        Toggle('Auto-start unlock ad', cfg.autoUnlock, on ? (v) => s.set('autoUnlock', v) : null, sub: 'Opening Line-ups/Stats/H2H starts the video after a 5 s intro with Skip'),
         NumberStepper('Banner every', cfg.bannerEveryGroups, 1, 20, (v) => s.set('bannerEveryGroups', v), sub: 'league groups (plus one after the first)'),
         NumberStepper('App-open ad at most every', cfg.appOpenGapMinutes, 1, 240, (v) => s.set('appOpenGapMinutes', v), unit: ' min', sub: 'and never within 2 min of another full-screen ad'),
         NumberStepper('Ad-free time per video', cfg.adFreeMinutes, 0, 1440, (v) => s.set('adFreeMinutes', v), unit: ' min', sub: '0 hides "Watch a video, no ads" in More'),

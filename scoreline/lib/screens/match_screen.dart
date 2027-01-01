@@ -147,7 +147,7 @@ class _MatchScreenState extends State<MatchScreen> {
           body: TabBarView(children: [
             for (final t in tabs)
               if (const {'Line-ups', 'Stats', 'Commentary', 'H2H'}.contains(t) && !Ads.isUnlocked(g.id))
-                _LockedTab(matchId: g.id, what: t)
+                _LockedTab(matchId: g.id, what: t, tabIndex: tabs.indexOf(t))
               else
                 switch (t) {
                 'Line-ups' => _LineupsTab(detail: d!),
@@ -172,10 +172,45 @@ class _MatchScreenState extends State<MatchScreen> {
 
 /// Match details behind a short rewarded video (24 h per match). Score, events and
 /// the table stay free; Premium unlocks everything.
-class _LockedTab extends StatelessWidget {
-  const _LockedTab({required this.matchId, required this.what});
+class _LockedTab extends StatefulWidget {
+  const _LockedTab({required this.matchId, required this.what, required this.tabIndex});
   final String matchId;
   final String what;
+  final int tabIndex;
+  @override
+  State<_LockedTab> createState() => _LockedTabState();
+}
+
+/// When the tab comes into view, the unlock ad starts by itself (after its intro);
+/// the button stays for anyone who skipped or when no ad was ready.
+class _LockedTabState extends State<_LockedTab> {
+  TabController? _tabs;
+
+  String get matchId => widget.matchId;
+  String get what => widget.what;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final c = DefaultTabController.maybeOf(context);
+    if (c != _tabs) {
+      _tabs?.removeListener(_check);
+      _tabs = c?..addListener(_check);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+    }
+  }
+
+  void _check() {
+    final c = _tabs;
+    if (!mounted || c == null || c.indexIsChanging || c.index != widget.tabIndex) return;
+    Ads.autoUnlock(context, matchId, what);
+  }
+
+  @override
+  void dispose() {
+    _tabs?.removeListener(_check);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

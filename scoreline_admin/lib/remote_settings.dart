@@ -119,6 +119,16 @@ class RemoteSettings {
   /// Large 300x250 ads in the match summary, news and articles (pay more than small banners).
   final bool bigAdsEnabled;
   final bool interstitialEnabled;
+  /// Full-screen ads while moving between the footer tabs, alternating a rewarded
+  /// interstitial (intro with Skip; reward: all match details for [unlockAllMinutes])
+  /// and a plain interstitial.
+  final bool navAdsEnabled;
+  final int navAdEvery;
+  final int navAdGapMinutes;
+  final int unlockAllMinutes;
+
+  /// Opening a locked tab (Line-ups, Stats...) starts the rewarded ad by itself, after a 5 s intro with Skip.
+  final bool autoUnlock;
   final int interstitialEvery;
   final int interstitialGapMinutes;
   final int bannerEveryGroups;
@@ -166,6 +176,11 @@ class RemoteSettings {
     this.bannersEnabled = true,
     this.bigAdsEnabled = true,
     this.interstitialEnabled = true,
+    this.navAdsEnabled = true,
+    this.navAdEvery = 4,
+    this.navAdGapMinutes = 3,
+    this.unlockAllMinutes = 120,
+    this.autoUnlock = true,
     this.interstitialEvery = 3,
     this.interstitialGapMinutes = 2,
     this.bannerEveryGroups = 4,
@@ -227,6 +242,11 @@ class RemoteSettings {
       bannersEnabled: _b(j['bannersEnabled'], d.bannersEnabled),
       bigAdsEnabled: _b(j['bigAdsEnabled'], d.bigAdsEnabled),
       interstitialEnabled: _b(j['interstitialEnabled'], d.interstitialEnabled),
+      navAdsEnabled: _b(j['navAdsEnabled'], d.navAdsEnabled),
+      navAdEvery: _i(j['navAdEvery'], d.navAdEvery).clamp(2, 30),
+      navAdGapMinutes: _i(j['navAdGapMinutes'], d.navAdGapMinutes).clamp(1, 120),
+      unlockAllMinutes: _i(j['unlockAllMinutes'], d.unlockAllMinutes).clamp(15, 1440),
+      autoUnlock: _b(j['autoUnlock'], d.autoUnlock),
       interstitialEvery: _i(j['interstitialEvery'], d.interstitialEvery).clamp(2, 50),
       interstitialGapMinutes: _i(j['interstitialGapMinutes'], d.interstitialGapMinutes).clamp(1, 120),
       bannerEveryGroups: _i(j['bannerEveryGroups'], d.bannerEveryGroups).clamp(1, 50),
@@ -268,6 +288,11 @@ class RemoteSettings {
         'bannersEnabled': bannersEnabled,
         'bigAdsEnabled': bigAdsEnabled,
         'interstitialEnabled': interstitialEnabled,
+        'navAdsEnabled': navAdsEnabled,
+        'navAdEvery': navAdEvery,
+        'navAdGapMinutes': navAdGapMinutes,
+        'unlockAllMinutes': unlockAllMinutes,
+        'autoUnlock': autoUnlock,
         'interstitialEvery': interstitialEvery,
         'interstitialGapMinutes': interstitialGapMinutes,
         'bannerEveryGroups': bannerEveryGroups,
