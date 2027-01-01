@@ -119,15 +119,13 @@ class RemoteSettings {
   /// Large 300x250 ads in the match summary, news and articles (pay more than small banners).
   final bool bigAdsEnabled;
   final bool interstitialEnabled;
-  /// While moving between the footer tabs: in turn an offer to watch a rewarded video
-  /// (tap to watch; reward: all match details for [unlockAllMinutes]) and a plain interstitial.
+  /// Rewarded interstitials now and then while moving between the footer tabs
+  /// (5 s intro with Skip first; reward: every match's details for [unlockAllMinutes]).
   final bool navAdsEnabled;
   final int navAdEvery;
   final int navAdGapMinutes;
   final int unlockAllMinutes;
 
-  /// Opening a locked tab (Line-ups, Stats...) pops up the watch-video offer by itself (the video needs a tap).
-  final bool autoUnlock;
   final int interstitialEvery;
   final int interstitialGapMinutes;
   final int bannerEveryGroups;
@@ -179,7 +177,6 @@ class RemoteSettings {
     this.navAdEvery = 4,
     this.navAdGapMinutes = 3,
     this.unlockAllMinutes = 120,
-    this.autoUnlock = true,
     this.interstitialEvery = 3,
     this.interstitialGapMinutes = 2,
     this.bannerEveryGroups = 4,
@@ -245,7 +242,6 @@ class RemoteSettings {
       navAdEvery: _i(j['navAdEvery'], d.navAdEvery).clamp(2, 30),
       navAdGapMinutes: _i(j['navAdGapMinutes'], d.navAdGapMinutes).clamp(1, 120),
       unlockAllMinutes: _i(j['unlockAllMinutes'], d.unlockAllMinutes).clamp(15, 1440),
-      autoUnlock: _b(j['autoUnlock'], d.autoUnlock),
       interstitialEvery: _i(j['interstitialEvery'], d.interstitialEvery).clamp(2, 50),
       interstitialGapMinutes: _i(j['interstitialGapMinutes'], d.interstitialGapMinutes).clamp(1, 120),
       bannerEveryGroups: _i(j['bannerEveryGroups'], d.bannerEveryGroups).clamp(1, 50),
@@ -291,7 +287,6 @@ class RemoteSettings {
         'navAdEvery': navAdEvery,
         'navAdGapMinutes': navAdGapMinutes,
         'unlockAllMinutes': unlockAllMinutes,
-        'autoUnlock': autoUnlock,
         'interstitialEvery': interstitialEvery,
         'interstitialGapMinutes': interstitialGapMinutes,
         'bannerEveryGroups': bannerEveryGroups,

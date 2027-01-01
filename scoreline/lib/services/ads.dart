@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -47,8 +49,7 @@ class Ads {
   static DateTime _adFreeUntil = DateTime.fromMillisecondsSinceEpoch(0);
   static DateTime _unlockAllUntil = DateTime.fromMillisecondsSinceEpoch(0);
   static int _navs = 0;
-  static bool _nextNavRewarded = true;
-  static final Set<String> _autoAsked = {};
+  static int _nextNavAt = 0;
   static SharedPreferences? _prefs;
 
   /// Ad-free: Premium, or an ad-free hour earned with a rewarded video.
@@ -372,7 +373,9 @@ class Ads {
   static void earnAdFreeTime() => _showRewarded(_grantAdFree);
 
   static void _unlockAll() {
-    _unlockAllUntil = DateTime.now().add(Duration(minutes: settings.unlockAllMinutes));
+    final now = DateTime.now();
+    final from = _unlockAllUntil.isAfter(now) ? _unlockAllUntil : now; // watching again adds time
+    _unlockAllUntil = from.add(Duration(minutes: settings.unlockAllMinutes));
     _save();
   }
 
@@ -406,50 +409,29 @@ class Ads {
     _updateRewardReady();
   }
 
-  /// Footer tab changes: every [RemoteSettings.navAdEvery]th one (and not within
-  /// [RemoteSettings.navAdGapMinutes] of another full-screen ad) shows a full-screen ad,
-  /// in turn a rewarded interstitial (reward: every match's details) and a plain one.
+  /// Footer tab changes: now and then (about every [RemoteSettings.navAdEvery]th change,
+  /// varying by one either way, never within [RemoteSettings.navAdGapMinutes] of another
+  /// full-screen ad) a rewarded interstitial, after the 5 s intro with Skip that Google
+  /// requires. Reward: every match's details. Only rewarded interstitials pop up here.
   static Future<void> onNavigate(BuildContext context) async {
-    if (!_canShowFullScreen || !settings.navAdsEnabled) return;
+    if (!_canShowFullScreen || !settings.navAdsEnabled || !settings.rewardedEnabled) return;
     _navs++;
-    if (_navs % settings.navAdEvery != 0) return;
+    if (_nextNavAt == 0) _nextNavAt = _randomGap();
+    if (_navs < _nextNavAt) return;
     if (DateTime.now().difference(_lastFullScreen) < Duration(minutes: settings.navAdGapMinutes)) return;
-    final rewardedTurn = _nextNavRewarded && _rewardedInterstitialReady && DateTime.now().isAfter(_unlockAllUntil);
-    if (rewardedTurn) {
-      _nextNavRewarded = false;
-      final go = await rewardIntro(context, 'Unlock all match stats', 'Line-ups, stats, commentary and H2H for every match for ${_duration(settings.unlockAllMinutes)}.');
-      if (go) _showRewardedInterstitialAd(_unlockAll);
-      return;
-    }
-    final ad = _interstitial;
-    if (ad == null || !settings.interstitialEnabled) return;
-    _nextNavRewarded = true;
-    _interstitial = null;
-    ad.fullScreenContentCallback = _callback<InterstitialAd>(_loadInterstitial);
-    _safeShow(ad.show);
+    if (!_rewardedInterstitialReady) return; // try again on the next tab change
+    _navs = 0;
+    _nextNavAt = _randomGap();
+    final go = await rewardIntro(context, 'Unlock all match stats',
+        'Line-ups, stats, commentary and H2H for every match for ${_duration(settings.unlockAllMinutes)}.');
+    if (go) _showRewardedInterstitialAd(_unlockAll);
   }
 
-  /// Opening a locked tab: the offer box pops up; the video starts only if they tap
-  /// "Watch video". Returns false when nothing was shown (declined, asked already, or no ad ready),
-  /// so the tab keeps its "watch video" button. With no ad loaded at all, it just unlocks.
-  static Future<bool> autoUnlock(BuildContext context, String matchId, String what) async {
-    if (isUnlocked(matchId) || !settings.autoUnlock || !_autoAsked.add(matchId)) return false;
-    if (!_rewardedInterstitialReady) {
-      if (enabled && _started && _rewarded == null && _rewardedInterstitial == null) {
-        _unlock(matchId); // nothing to show: nobody is stuck
-        return true;
-      }
-      return false;
-    }
-    final go = await rewardIntro(context, 'Unlock $what', 'Line-ups, stats, commentary and H2H for this match for 24 hours.');
-    if (!go) return false;
-    _showRewardedInterstitialAd(() => _unlock(matchId));
-    return true;
-  }
+  static int _randomGap() => (settings.navAdEvery - 1 + Random().nextInt(3)).clamp(2, 31);
 
   static String _duration(int minutes) => minutes % 60 == 0 ? '${minutes ~/ 60} hour${minutes == 60 ? '' : 's'}' : '$minutes minutes';
 
-  /// The offer box: what the reward is, "Watch video" (starts the ad) or "No thanks".
+  /// The intro before a rewarded interstitial: the reward, a 5 s countdown, Skip or Watch now.
   static Future<bool> rewardIntro(BuildContext context, String title, String reward) async {
     if (!context.mounted) return false;
     final r = await showDialog<bool>(
@@ -541,6 +523,29 @@ class _RewardIntro extends StatefulWidget {
 }
 
 class _RewardIntroState extends State<_RewardIntro> {
+  int _left = 5;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return;
+      if (_left <= 1) {
+        t.cancel();
+        Navigator.of(context).pop(true);
+      } else {
+        setState(() => _left--);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -548,27 +553,28 @@ class _RewardIntroState extends State<_RewardIntro> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         const SizedBox(height: 6),
-        Container(
+        SizedBox(
           width: 64,
           height: 64,
-          decoration: BoxDecoration(color: C.lime, shape: BoxShape.circle),
-          child: Icon(Icons.smart_display_rounded, size: 32, color: C.onLime),
+          child: Stack(alignment: Alignment.center, children: [
+            SizedBox.expand(child: CircularProgressIndicator(value: _left / 5, strokeWidth: 5, color: C.lime, backgroundColor: C.bar)),
+            Text('$_left', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+          ]),
         ),
         const SizedBox(height: 16),
         Text(widget.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
         Text(widget.reward, textAlign: TextAlign.center, style: TextStyle(color: C.muted2, height: 1.4)),
         const SizedBox(height: 8),
-        Text('Watch a short video to get it.', textAlign: TextAlign.center, style: TextStyle(color: C.muted, fontSize: 12.5)),
+        Text('A short video starts in $_left s.', textAlign: TextAlign.center, style: TextStyle(color: C.muted, fontSize: 12.5)),
       ]),
       actionsAlignment: MainAxisAlignment.spaceBetween,
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text('No thanks', style: TextStyle(color: C.muted, fontWeight: FontWeight.w700))),
-        FilledButton.icon(
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text('Skip', style: TextStyle(color: C.muted, fontWeight: FontWeight.w700))),
+        FilledButton(
           onPressed: () => Navigator.of(context).pop(true),
           style: FilledButton.styleFrom(backgroundColor: C.lime, foregroundColor: C.onLime, shape: const StadiumBorder()),
-          icon: const Icon(Icons.play_arrow_rounded),
-          label: const Text('Watch video', style: TextStyle(fontWeight: FontWeight.w800)),
+          child: const Text('Watch now', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
       ],
     );
