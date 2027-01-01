@@ -247,3 +247,14 @@ test('check page names the failing step without showing the key', async () => {
   assert.match(r2.database, /OK/);
   resetTokenCache();
 });
+
+test('database helper calls fetch without binding it to itself (Workers "Illegal invocation")', async () => {
+  const { Rtdb } = await import('../src/rtdb.js');
+  // A fetch that, like the Workers global, fails when called with a foreign `this`.
+  function strictFetch() {
+    if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation');
+    return Promise.resolve(new Response('{"ok":true}'));
+  }
+  const db = new Rtdb('https://db.example', 't', strictFetch);
+  assert.deepEqual(await db.get('notifier/status'), { ok: true });
+});

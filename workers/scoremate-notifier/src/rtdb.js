@@ -4,13 +4,15 @@ export class Rtdb {
   constructor(url, token, fetchImpl = fetch) {
     this.url = url.replace(/\/$/, '');
     this.token = token;
-    this.fetch = fetchImpl;
+    // Wrapped: Cloudflare Workers throw "Illegal invocation" when the global fetch is
+    // called as a method of another object (this.fetch(...)).
+    this._fetch = (...args) => fetchImpl(...args);
     this.requests = 0;
   }
 
   async _req(method, path, body, query = '') {
     this.requests++;
-    const r = await this.fetch(`${this.url}/${path}.json${query}`, {
+    const r = await this._fetch(`${this.url}/${path}.json${query}`, {
       method,
       headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
