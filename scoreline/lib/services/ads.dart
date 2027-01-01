@@ -399,8 +399,9 @@ class Ads {
   }
 
   // ---------- rewarded interstitials at natural breaks ----------
-  // Rewarded ads only ever start after a tap on "Watch video" in the offer box
-  // ([rewardIntro]); the box itself may pop up at a natural break.
+  // Rewarded interstitials that appear on their own (tab changes, match opens) always come
+  // after the [rewardIntro] countdown, which says what the reward is and offers Skip.
+  // Plain rewarded videos only ever start from a tap.
 
   static bool get _rewardedInterstitialReady => _canShowFullScreen && settings.rewardedEnabled && _rewardedInterstitial != null;
 

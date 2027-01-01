@@ -80,7 +80,9 @@ jobs:
           fi
 
       - name: Set production version code
-        run: echo "PRODUCTION_BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 2000))" >> "$GITHUB_ENV"
+        run: |
+          echo "PRODUCTION_BUILD_NUMBER=$((GITHUB_RUN_NUMBER + 2000))" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$(sed -n 's/^version: *\([^+]*\).*/\1/p' pubspec.yaml)" >> "$GITHUB_ENV"
 
       - name: Build APK
         run: flutter build apk --release --build-number=$PRODUCTION_BUILD_NUMBER --dart-define=BUILD_NUMBER=$PRODUCTION_BUILD_NUMBER
@@ -93,18 +95,25 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: scoreline-${{ github.run_number }}
-          name: ScoreMate 3.1.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
+          name: ScoreMate ${{ env.VERSION_NAME }} (${{ env.PRODUCTION_BUILD_NUMBER }})
           body: Signed release build of ScoreMate (package com.creatorai.pro). Upload app-release.aab to Play Console; app-release.apk is for direct install testing.
           files: |
             scoreline/build/app/outputs/flutter-apk/app-release.apk
             scoreline/build/app/outputs/bundle/release/app-release.aab
 
   # Opens the new APK on an Android emulator; a build that crashes is never sent to Google Play.
+  # Android 14 and 15 must pass; Android 16 is also tried but can't block an upload (its
+  # emulator image is newer and less steady on CI).
   launch-test:
     needs: build
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api-level: [34, 35, 36]
+    continue-on-error: ${{ matrix.api-level == 36 }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
@@ -119,7 +128,7 @@ jobs:
       - name: Open the app on an emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
@@ -129,7 +138,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: logcat-${{ github.run_number }}
+          name: logcat-${{ github.run_number }}-api${{ matrix.api-level }}
           path: logcat*.txt
 
   # Sends each new build to Google Play (track and rollout in play-store/scoreline/publish.json).

@@ -1,6 +1,6 @@
 // ScoreMate privacy policy page (linked from Google Play), shared by the current URL
 // /api/public/scoremate/privacy and the older /api/public/scoreline/privacy.
-const UPDATED = "31 December 2026";
+const UPDATED = "1 January 2027";
 const EMAIL = "Gevintechsolutions@gmail.com";
 
 const sections: [string, string][] = [
@@ -14,7 +14,7 @@ const sections: [string, string][] = [
   ],
   [
     "Data kept on your phone",
-    "The teams and matches you follow and your app preferences are stored on your device. Uninstalling the app or clearing its data removes them.",
+    "The teams and matches you follow, your alert choices, your score predictions and points, your visit streak and your app preferences are stored only on your device. They are never uploaded to us. Uninstalling the app or clearing its data removes them.",
   ],
   [
     "Notifications",
@@ -22,7 +22,7 @@ const sections: [string, string][] = [
   ],
   [
     "Scores and app settings",
-    "To show scores and app settings, the app requests public data from our servers (football data services and Google Firebase). These requests contain the match, team or competition you are viewing, not who you are. News headlines link to the original publisher's website, which has its own privacy policy. Like any web server, these services briefly see your IP address in order to reply; we do not store it or use it to identify you.",
+    "To show scores and app settings, the app requests public data from our servers (football data services on Cloudflare and Google Firebase). These requests contain the match, team or competition you are viewing, not who you are. Club crests are looked up by team name from TheSportsDB (thesportsdb.com), and the app's font is downloaded from Google Fonts the first time the app runs. News stories open inside the app in a built-in browser showing the original publisher's page; that publisher may use cookies and has its own privacy policy. Like any web server, these services briefly see your IP address in order to reply; we do not store it or use it to identify you.",
   ],
   [
     "Ads",
@@ -34,7 +34,7 @@ const sections: [string, string][] = [
   ],
   [
     "Sharing",
-    "We do not sell personal data. Apart from the ad data handled by Google AdMob and the push token handled by Google Firebase described above, no data is shared with third parties.",
+    "We do not sell personal data. Apart from the ad data handled by Google AdMob, the push token handled by Google Firebase and the ordinary web requests described above, no data is shared with third parties.",
   ],
   ["Security", "All network traffic from the app is encrypted in transit (HTTPS)."],
   [
