@@ -11,19 +11,26 @@ ScoreMate: Football Live Score
 
 **Short description** (80 max)
 ```
-Live football scores, goal alerts, line-ups, stats, score predictions and news.
+Football live scores, fixtures, results & goal alerts for every big league.
 ```
 
 **Full description** (4000 max)
 ```
-ScoreMate is your football mate for every match: fast live scores, instant goal alerts and everything you need to follow the game, in a clean and simple app.
+ScoreMate is your football mate for every match: fast live scores, instant goal alerts, fixtures with exact kick-off times, results and league tables, in a clean and simple soccer app.
+
+Follow the Premier League, Champions League, La Liga, Serie A, Bundesliga, Ligue 1, Europa League, Championship, Eredivisie, Primeira Liga, Süper Lig, Saudi Pro League, Brasileirão, Liga MX and hundreds more competitions worldwide.
 
 ⚽ LIVE SCORES
-• Live scores and match minute from hundreds of competitions worldwide
+• Livescore and match minute from hundreds of competitions worldwide
 • Club crests, recent form and head-to-head at a glance
 • Kick-off times, half-time and final results
 • Red cards and scorers on every match card
 • Filter by Live, Upcoming, Finished or the teams you follow
+
+📅 FIXTURES AND RESULTS
+• Upcoming matches for the next week with exact kick-off times in your time zone
+• Pick a day – yesterday, today, tomorrow and beyond – to see every game
+• Final scores and recent results for each league
 
 🔔 GOAL ALERTS – EVEN WHEN THE APP IS CLOSED
 • Follow a team and get notified of goals, red cards, kick-off, half-time and full-time
@@ -37,7 +44,8 @@ ScoreMate is your football mate for every match: fast live scores, instant goal 
 • Live commentary, head-to-head record and the competition table
 
 🏆 TABLES, TEAMS AND PLAYERS
-• League tables with form and qualification zones
+• League tables (standings) with form and qualification zones
+• League pages with fixtures, results, season stats and star players
 • Team pages with next match, recent results, fixtures, squad and trophies
 • Most valuable players across Europe
 
