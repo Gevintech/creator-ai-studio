@@ -85,15 +85,17 @@ class _Header extends StatelessWidget {
             if (team.form.isNotEmpty) ...[const SizedBox(height: 8), FormBadges(form: team.form, size: 18)],
           ]),
         ),
-        FilledButton(
+        FilledButton.icon(
           onPressed: () => toggleFollow(context, team.id, team.name),
           style: FilledButton.styleFrom(
-            backgroundColor: following ? C.card : C.lime,
-            foregroundColor: following ? C.text : C.onLime,
+            backgroundColor: following ? C.lime.withValues(alpha: 0.16) : C.lime,
+            foregroundColor: following ? C.accent : C.onLime,
+            side: following ? BorderSide(color: C.accent, width: 1.4) : null,
             shape: const StadiumBorder(),
             padding: const EdgeInsets.symmetric(horizontal: 14),
           ),
-          child: Text(following ? 'Following' : 'Follow', style: const TextStyle(fontWeight: FontWeight.w800)),
+          icon: Icon(following ? Icons.star_rounded : Icons.star_outline_rounded, size: 18),
+          label: Text(following ? 'Following' : 'Follow', style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
       ]),
     );

@@ -40,6 +40,29 @@ class AlertsSection extends StatelessWidget {
           ),
         ], note: 'Off stops new match alerts on every phone (after Save). Your own pushes still send. '
             'Phones receive alerts even when ScoreMate is closed.'),
+        Group('Big leagues: alerts for everyone', [
+          Toggle('Big-league alerts to everyone', cfg.bigLeagueAlerts, (v) => s.set('bigLeagueAlerts', v),
+              sub: 'Kick-off, goals, red cards, half-time and full-time of every match in the leagues below, '
+                  'even for people who follow no team'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+            child: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final l in cfg.leagues)
+                FilterChip(
+                  label: Text(l.name),
+                  selected: cfg.bigLeagues.contains(l.key),
+                  onSelected: (on) => s.set('bigLeagues', [
+                    for (final k in cfg.bigLeagues)
+                      if (k != l.key) k,
+                    if (on) l.key,
+                  ]),
+                ),
+            ]),
+          ),
+          Toggle('Morning "Today\'s big matches"', cfg.dailyDigest, (v) => s.set('dailyDigest', v),
+              sub: 'One notification a day listing today\'s big-league games before they start'),
+          NumberStepper('Send it at', cfg.digestHourUtc, 0, 23, (v) => s.set('digestHourUtc', v), unit: ':00 UTC'),
+        ], note: 'People who turned off featured alerts, or a kind of alert, in the app don\'t get these. Save to apply.'),
         Group('Sent today (${s.log.length})', [
           if (s.log.isEmpty)
             ListTile(title: Text(s.loadingPush ? 'Loading…' : 'Nothing sent today'), subtitle: const Text('Pull down to refresh', style: TextStyle(color: C.muted))),

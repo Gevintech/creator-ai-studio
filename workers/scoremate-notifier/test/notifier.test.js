@@ -301,3 +301,32 @@ test('send now: only a signed-in admin, sends the queued push at once', async ()
   assert.equal(sent[0].topic, 'all');
   resetTokenCache();
 });
+
+test('big leagues: every match alert also goes to featured topics', async () => {
+  const { topicsFor } = await import('../src/diff.js');
+  const a = { kind: 'goal', matchId: '9', homeId: '1', awayId: '2', leagueKey: 'EnglandPremierLeague' };
+  assert.ok(topicsFor(a, new Set(), new Set(['EnglandPremierLeague'])).includes('featured_goal'));
+  assert.ok(!topicsFor(a, new Set(), new Set(['ItalySerieA'])).includes('featured_goal'));
+  assert.ok(!topicsFor({ ...a, leagueKey: '' }, new Set(), new Set(['EnglandPremierLeague'])).includes('featured_goal'));
+  const { snapshot } = await import('../src/diff.js');
+  const s = snapshot([{ country: 'England', leagues: [{ league: 'Premier League', key: 'EnglandPremierLeague', matches: [{ id: '5', localteam: 'A', visitorteam: 'B', scoretime: '0 - 0', status: '10' }] }] }]);
+  assert.equal(s['5'].key, 'EnglandPremierLeague');
+});
+
+test("morning digest lists today's big-league games that haven't started", async () => {
+  const { digest } = await import('../src/diff.js');
+  const feed = {
+    games: [
+      { league: 'English Premier League', home: 'Leeds United', away: 'Everton', state: 'pre' },
+      { league: 'EFL Championship', home: 'Millwall', away: 'Wolves', state: 'pre' },
+      { league: 'English Premier League', home: 'Arsenal', away: 'Chelsea', state: 'in' },
+      { league: 'Egyptian Premier League', home: 'Al Ahly', away: 'Zamalek', state: 'pre' },
+    ],
+  };
+  const d = digest(feed, ['EnglandPremierLeague', 'ItalySerieA']);
+  assert.equal(d.count, 1);
+  assert.equal(d.body, 'Leeds United v Everton');
+  assert.equal(digest(feed, ['ItalySerieA']), null);
+  const many = { games: Array.from({ length: 6 }, (_, i) => ({ league: 'Saudi Pro League', home: `H${i}`, away: `A${i}`, state: 'pre' })) };
+  assert.match(digest(many, ['SaudiArabiaProLeague']).body, /\+2 more$/);
+});

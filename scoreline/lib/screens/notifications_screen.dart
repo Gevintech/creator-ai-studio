@@ -59,7 +59,7 @@ class NotificationsScreen extends StatelessWidget {
           title: 'More',
           padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
           child: Column(children: [
-            sw('Big matches', 'Alerts for the top matches we feature', s.featuredAlerts, s.setFeaturedAlerts, icon: Icons.local_fire_department_rounded),
+            sw('Big matches', 'Alerts for big leagues and top matches, and a morning list of today\'s big games', s.featuredAlerts, s.setFeaturedAlerts, icon: Icons.local_fire_department_rounded),
             sw('News & updates', 'Breaking news and app announcements', s.newsAlerts, s.setNewsAlerts, icon: Icons.newspaper_rounded),
           ]),
         ),

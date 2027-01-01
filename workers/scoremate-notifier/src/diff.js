@@ -43,6 +43,7 @@ export function snapshot(body) {
           homeId: str(m.gs_localteamid),
           awayId: str(m.gs_visitorteamid),
           league: [str(c.country || m.filegroup), str(l.league || m.leaguename)].filter(Boolean).join(' · '),
+          key: str(l.key || m.leagueKey),
           status: str(m.status),
           h: score ? int(score[1]) : 0,
           a: score ? int(score[2]) : 0,
@@ -60,7 +61,7 @@ const minute = (m) => (phase(m.status) === 'live' && /^\d/.test(m.status) ? ` ·
 
 /** An alert: kind is one of goal, red, start, ht, ft (the app's alert topics). */
 function alert(kind, m, title, body, extra = {}) {
-  return { kind, matchId: m.id, homeId: m.homeId, awayId: m.awayId, title, body, ...extra };
+  return { kind, matchId: m.id, homeId: m.homeId, awayId: m.awayId, leagueKey: m.key || '', title, body, ...extra };
 }
 
 /**
@@ -159,12 +160,13 @@ export function lastEventText(detail, types, side) {
 }
 
 /** Topics for an alert (at most 5, as FCM conditions allow). */
-export function topicsFor(a, featured) {
+export function topicsFor(a, featured, bigLeagues) {
   const t = [];
   if (a.homeId) t.push(`team_${a.homeId}_${a.kind}`);
   if (a.awayId) t.push(`team_${a.awayId}_${a.kind}`);
   t.push(`match_${a.matchId}_${a.kind}`);
-  if (featured && featured.has(a.matchId)) t.push(`featured_${a.kind}`);
+  // Featured matches and every match of a big league go to all phones with featured alerts on.
+  if ((featured && featured.has(a.matchId)) || (bigLeagues && a.leagueKey && bigLeagues.has(a.leagueKey))) t.push(`featured_${a.kind}`);
   return t;
 }
 
@@ -182,4 +184,58 @@ export function adminTopic(target, id) {
     default:
       return 'all';
   }
+}
+
+/** Competitions whose alerts go to everyone unless the admin picks others (same as the app). */
+export const DEFAULT_BIG_LEAGUES = [
+  'EnglandPremierLeague',
+  'EurocupsUEFAChampionsLeague',
+  'SpainPrimeraDivision',
+  'ItalySerieA',
+  'GermanyBundesliga',
+  'FranceLigue1',
+  'EurocupsUEFAEuropaLeague',
+];
+
+/** How the backup feed (ESPN names) spells each league key. */
+const LEAGUE_NAMES = {
+  EnglandPremierLeague: ['English Premier League', 'Premier League'],
+  EurocupsUEFAChampionsLeague: ['UEFA Champions League', 'Champions League'],
+  SpainPrimeraDivision: ['Spanish LALIGA', 'Spanish La Liga', 'LALIGA', 'La Liga', 'LaLiga'],
+  ItalySerieA: ['Italian Serie A'],
+  GermanyBundesliga: ['German Bundesliga'],
+  FranceLigue1: ['French Ligue 1'],
+  EurocupsUEFAEuropaLeague: ['UEFA Europa League', 'Europa League'],
+  EnglandChampionship: ['EFL Championship', 'English League Championship'],
+  NetherlandsEredivisie: ['Dutch Eredivisie'],
+  PortugalPrimeiraLiga: ['Portuguese Primeira Liga', 'Portuguese Liga'],
+  TurkeySuperLig: ['Turkish Super Lig'],
+  SaudiArabiaProLeague: ['Saudi Pro League'],
+  BrazilSerieA: ['Brazilian Serie A'],
+  MexicoLigaMX: ['Mexican Liga BBVA MX', 'Liga MX'],
+};
+
+const norm = (s) => str(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+/**
+ * The morning "today's big matches" notification from the backup feed's games that
+ * haven't started (the feeds give no kick-off time). Returns null when there are none.
+ * leagues: [{key, name}] from the admin's competitions list.
+ */
+export function digest(feed, bigKeys, leagues = []) {
+  const names = new Map();
+  for (const key of bigKeys) {
+    for (const n of LEAGUE_NAMES[key] || []) names.set(norm(n), key);
+    const l = leagues.find((x) => x && x.key === key);
+    if (l && l.name) names.set(norm(l.name), key);
+  }
+  const games = ((feed && feed.games) || []).filter((g) => g && g.state === 'pre' && names.has(norm(g.league)) && str(g.home) && str(g.away));
+  if (!games.length) return null;
+  const shown = games.slice(0, 4).map((g) => `${str(g.home)} v ${str(g.away)}`);
+  const more = games.length - shown.length;
+  return {
+    title: games.length === 1 ? "📅 Today's big match" : `📅 Today's big matches (${games.length})`,
+    body: shown.join(' · ') + (more > 0 ? ` · +${more} more` : ''),
+    count: games.length,
+  };
 }

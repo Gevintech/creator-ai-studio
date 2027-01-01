@@ -218,7 +218,18 @@ void main() {
   testWidgets('alerts log and competitions editor', (t) async {
     final b = await signIn(t);
     await go(t, 'Match alerts');
+    // Big leagues: switch off Serie A and save.
+    expect(find.text('Big-league alerts to everyone'), findsOneWidget);
+    await t.dragUntilVisible(find.widgetWithText(FilterChip, 'Serie A'), find.byType(ListView).last, const Offset(0, -200));
+    await settle(t);
+    await t.tap(find.widgetWithText(FilterChip, 'Serie A'));
+    await settle(t);
+    await t.dragUntilVisible(find.text('GOAL! Northbridge 1-0 Kingsport'), find.byType(ListView).last, const Offset(0, -300));
     expect(find.text('GOAL! Northbridge 1-0 Kingsport'), findsOneWidget);
+    await t.tap(find.text('Save'));
+    await settle(t);
+    expect(b.stored!['bigLeagues'], isNot(contains('ItalySerieA')));
+    expect(b.stored!['bigLeagues'], contains('EnglandPremierLeague'));
     await go(t, 'Competitions');
     await t.dragUntilVisible(find.text('ADD A COMPETITION'), find.byType(ListView).last, const Offset(0, -500));
     await t.enterText(find.widgetWithText(TextField, 'Table key'), 'ScotlandPremiership');

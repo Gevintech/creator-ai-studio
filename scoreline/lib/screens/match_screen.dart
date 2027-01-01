@@ -278,21 +278,23 @@ class _Hero extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
             onTap: () => toggleFollow(context, id, name),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+              // Clearly visible either way: lime when following, a lime outline with a soft
+              // lime tint to invite a tap when not.
               decoration: BoxDecoration(
-                color: following ? C.lime : Colors.transparent,
+                color: following ? C.lime : C.lime.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: following ? C.lime : C.border),
+                border: Border.all(color: following ? C.lime : C.accent, width: 1.4),
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(following ? Icons.star_rounded : Icons.star_outline_rounded, size: 15, color: following ? C.onLime : C.muted2),
+                Icon(following ? Icons.star_rounded : Icons.star_outline_rounded, size: 16, color: following ? C.onLime : C.accent),
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(following ? 'Following' : 'Follow',
                       maxLines: 1,
                       overflow: TextOverflow.fade,
                       softWrap: false,
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: following ? C.onLime : C.muted2)),
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: following ? C.onLime : C.accent)),
                 ),
               ]),
             ),

@@ -6,7 +6,7 @@
 // Phones receive alerts even when ScoreMate is closed: Android shows FCM
 // notification messages itself.
 
-import { diff, finalAlert, lastEventText, snapshot, topicsFor, adminTopic } from './diff.js';
+import { diff, digest, finalAlert, lastEventText, snapshot, topicsFor, adminTopic, DEFAULT_BIG_LEAGUES } from './diff.js';
 import { buildMessage, send } from './fcm.js';
 import { accessToken } from './google.js';
 import { Rtdb } from './rtdb.js';
@@ -28,6 +28,14 @@ export function apiFetch(env, url, init, fetchImpl = fetch) {
   if (env.API && typeof env.API.fetch === 'function' && base && String(url).startsWith(base)) {
     return env.API.fetch(new Request(url, init));
   }
+  return fetchImpl(url, init);
+}
+
+/** Calls the backup feed Worker, through its service binding (FEED) when there is one. */
+export function feedFetch(env, url, fetchImpl = fetch) {
+  const init = { headers: { accept: 'application/json' } };
+  const base = String(env.FEED_URL || '').replace(/\/$/, '');
+  if (env.FEED && typeof env.FEED.fetch === 'function' && base && String(url).startsWith(base)) return env.FEED.fetch(new Request(url, init));
   return fetchImpl(url, init);
 }
 
@@ -207,6 +215,7 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
       status.liveMatches = Object.keys(snap).length;
       const { alerts, state: next, needFinalCheck } = diff(state, snap);
       const featured = new Set(list(cfg.featured).map(String));
+      const big = cfg.bigLeagueAlerts === false ? new Set() : new Set(Array.isArray(cfg.bigLeagues) ? cfg.bigLeagues.map(String) : DEFAULT_BIG_LEAGUES);
       const details = new Map();
       const detail = async (id) => {
         if (!details.has(id)) {
@@ -248,7 +257,7 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
       next.queue = queue.slice(maxSends);
       status.queued = next.queue.length;
       for (const a of sendNow) {
-        const topics = topicsFor(a, featured);
+        const topics = topicsFor(a, featured, big);
         const payload = buildMessage({
           topics,
           title: a.title,
@@ -258,6 +267,26 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
           ttlSeconds: a.kind === 'ft' ? 3600 : 600,
         });
         await doSend(payload, { kind: a.kind, matchId: a.matchId, title: a.title, body: a.body });
+      }
+      // Once a day at the admin's hour: today's big-league games that haven't started.
+      next.digestDay = state && state.digestDay;
+      const today = dayKey(now);
+      const hour = Number.isInteger(cfg.digestHourUtc) ? cfg.digestHourUtc : 8;
+      if (cfg.dailyDigest !== false && big.size && new Date(now).getUTCHours() === hour && next.digestDay !== today) {
+        next.digestDay = today;
+        try {
+          const base = typeof cfg.scoresUrl === 'string' && cfg.scoresUrl.startsWith('https://') ? cfg.scoresUrl : env.FEED_URL;
+          const r = await feedFetch(env, `${String(base).replace(/\/$/, '')}/live?league=all`, fetchImpl);
+          const d = r.ok ? digest(await r.json(), [...big], list(cfg.leagues)) : null;
+          if (d) {
+            await doSend(
+              buildMessage({ topics: ['featured_start'], title: d.title, body: d.body, data: { kind: 'digest' }, tag: `digest_${today}`, ttlSeconds: 6 * 3600 }),
+              { kind: 'digest', title: d.title, body: d.body },
+            );
+          }
+        } catch (e) {
+          log({ kind: 'digest', ok: false, error: String(e.message || e).slice(0, 200) });
+        }
       }
       next.updatedAt = now;
       await db.put('notifier/state', next);

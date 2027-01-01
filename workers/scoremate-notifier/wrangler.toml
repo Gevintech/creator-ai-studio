@@ -14,7 +14,13 @@ crons = ["* * * * *"]
 binding = "API"
 service = "apifootball"
 
+# The backup feed Worker (morning "today's big matches" notification).
+[[services]]
+binding = "FEED"
+service = "live-scores"
+
 [vars]
+FEED_URL = "https://live-scores.gevintechsolutions.workers.dev"
 API_URL = "https://apifootball.gevintechsolutions.workers.dev"
 RTDB_URL = "https://creator-ai-76991-default-rtdb.firebaseio.com"
 FIREBASE_PROJECT_ID = "creator-ai-76991"

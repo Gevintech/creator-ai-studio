@@ -47,6 +47,17 @@ const defaultLeagues = <LeagueRef>[
   LeagueRef('TanzaniaLigikuuBara', 'Ligi Kuu Bara', 'Tanzania'),
 ];
 
+/// Competitions whose match alerts go to every phone with featured alerts on.
+const defaultBigLeagues = <String>[
+  'EnglandPremierLeague',
+  'EurocupsUEFAChampionsLeague',
+  'SpainPrimeraDivision',
+  'ItalySerieA',
+  'GermanyBundesliga',
+  'FranceLigue1',
+  'EurocupsUEFAEuropaLeague',
+];
+
 bool _b(Object? v, bool d) => v is bool ? v : d;
 int _i(Object? v, int d) => v is num ? v.toInt() : int.tryParse('$v') ?? d;
 String _s(Object? v, String d) => v is String ? v : d;
@@ -108,6 +119,10 @@ class RemoteSettings {
   final String logoApiKey;
   final bool playersEnabled;
   final bool alertsEnabled; // match alerts (push notifications)
+  final bool bigLeagueAlerts; // alerts for every match of [bigLeagues] go to all phones
+  final List<String> bigLeagues; // league keys, e.g. EnglandPremierLeague
+  final bool dailyDigest; // a morning "today's big matches" notification
+  final int digestHourUtc; // 0-23
 
   // Ads
   final bool adsEnabled;
@@ -168,6 +183,10 @@ class RemoteSettings {
     this.logoApiKey = '123',
     this.playersEnabled = true,
     this.alertsEnabled = true,
+    this.bigLeagueAlerts = true,
+    this.bigLeagues = defaultBigLeagues,
+    this.dailyDigest = true,
+    this.digestHourUtc = 8,
     this.adsEnabled = true,
     this.premiumEnabled = true,
     this.bannersEnabled = true,
@@ -233,6 +252,10 @@ class RemoteSettings {
       }(),
       playersEnabled: _b(j['playersEnabled'], d.playersEnabled),
       alertsEnabled: _b(j['alertsEnabled'], d.alertsEnabled),
+      bigLeagueAlerts: _b(j['bigLeagueAlerts'], d.bigLeagueAlerts),
+      bigLeagues: _l(j['bigLeagues'], d.bigLeagues).where((k) => RegExp(r'^[A-Za-z0-9]{3,80}$').hasMatch(k)).toList(),
+      dailyDigest: _b(j['dailyDigest'], d.dailyDigest),
+      digestHourUtc: _i(j['digestHourUtc'], d.digestHourUtc).clamp(0, 23),
       adsEnabled: _b(j['adsEnabled'], d.adsEnabled),
       premiumEnabled: _b(j['premiumEnabled'], d.premiumEnabled),
       bannersEnabled: _b(j['bannersEnabled'], d.bannersEnabled),
@@ -278,6 +301,10 @@ class RemoteSettings {
         'logoApiKey': logoApiKey,
         'playersEnabled': playersEnabled,
         'alertsEnabled': alertsEnabled,
+        'bigLeagueAlerts': bigLeagueAlerts,
+        'bigLeagues': bigLeagues,
+        'dailyDigest': dailyDigest,
+        'digestHourUtc': digestHourUtc,
         'adsEnabled': adsEnabled,
         'premiumEnabled': premiumEnabled,
         'bannersEnabled': bannersEnabled,
