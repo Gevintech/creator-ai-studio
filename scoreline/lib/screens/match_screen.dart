@@ -181,8 +181,8 @@ class _LockedTab extends StatefulWidget {
   State<_LockedTab> createState() => _LockedTabState();
 }
 
-/// When the tab comes into view, the unlock ad starts by itself (after its intro);
-/// the button stays for anyone who skipped or when no ad was ready.
+/// When the tab comes into view, the watch-video offer pops up (the video starts on tap);
+/// the button stays for anyone who said no thanks or when no ad was ready.
 class _LockedTabState extends State<_LockedTab> {
   TabController? _tabs;
 

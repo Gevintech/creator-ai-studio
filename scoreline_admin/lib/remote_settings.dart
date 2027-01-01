@@ -119,15 +119,14 @@ class RemoteSettings {
   /// Large 300x250 ads in the match summary, news and articles (pay more than small banners).
   final bool bigAdsEnabled;
   final bool interstitialEnabled;
-  /// Full-screen ads while moving between the footer tabs, alternating a rewarded
-  /// interstitial (intro with Skip; reward: all match details for [unlockAllMinutes])
-  /// and a plain interstitial.
+  /// While moving between the footer tabs: in turn an offer to watch a rewarded video
+  /// (tap to watch; reward: all match details for [unlockAllMinutes]) and a plain interstitial.
   final bool navAdsEnabled;
   final int navAdEvery;
   final int navAdGapMinutes;
   final int unlockAllMinutes;
 
-  /// Opening a locked tab (Line-ups, Stats...) starts the rewarded ad by itself, after a 5 s intro with Skip.
+  /// Opening a locked tab (Line-ups, Stats...) pops up the watch-video offer by itself (the video needs a tap).
   final bool autoUnlock;
   final int interstitialEvery;
   final int interstitialGapMinutes;

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -378,8 +377,8 @@ class Ads {
   }
 
   // ---------- rewarded interstitials at natural breaks ----------
-  // Google allows a rewarded interstitial without a tap first, but only after an intro
-  // screen that says what the reward is and lets people skip. Rewarded videos stay opt-in.
+  // Rewarded ads only ever start after a tap on "Watch video" in the offer box
+  // ([rewardIntro]); the box itself may pop up at a natural break.
 
   static bool get _rewardedInterstitialReady => _canShowFullScreen && settings.rewardedEnabled && _rewardedInterstitial != null;
 
@@ -430,8 +429,8 @@ class Ads {
     _safeShow(ad.show);
   }
 
-  /// Opening a locked tab: after a 5 s intro with Skip, the rewarded interstitial starts by
-  /// itself. Returns false when nothing was shown (skipped, asked already, or no ad ready),
+  /// Opening a locked tab: the offer box pops up; the video starts only if they tap
+  /// "Watch video". Returns false when nothing was shown (declined, asked already, or no ad ready),
   /// so the tab keeps its "watch video" button. With no ad loaded at all, it just unlocks.
   static Future<bool> autoUnlock(BuildContext context, String matchId, String what) async {
     if (isUnlocked(matchId) || !settings.autoUnlock || !_autoAsked.add(matchId)) return false;
@@ -450,7 +449,7 @@ class Ads {
 
   static String _duration(int minutes) => minutes % 60 == 0 ? '${minutes ~/ 60} hour${minutes == 60 ? '' : 's'}' : '$minutes minutes';
 
-  /// The intro Google requires before a rewarded interstitial: reward, countdown, Skip.
+  /// The offer box: what the reward is, "Watch video" (starts the ad) or "No thanks".
   static Future<bool> rewardIntro(BuildContext context, String title, String reward) async {
     if (!context.mounted) return false;
     final r = await showDialog<bool>(
@@ -542,29 +541,6 @@ class _RewardIntro extends StatefulWidget {
 }
 
 class _RewardIntroState extends State<_RewardIntro> {
-  int _left = 5;
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return;
-      if (_left <= 1) {
-        t.cancel();
-        Navigator.of(context).pop(true);
-      } else {
-        setState(() => _left--);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -572,28 +548,27 @@ class _RewardIntroState extends State<_RewardIntro> {
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       content: Column(mainAxisSize: MainAxisSize.min, children: [
         const SizedBox(height: 6),
-        SizedBox(
+        Container(
           width: 64,
           height: 64,
-          child: Stack(alignment: Alignment.center, children: [
-            SizedBox.expand(child: CircularProgressIndicator(value: _left / 5, strokeWidth: 5, color: C.lime, backgroundColor: C.bar)),
-            Text('$_left', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-          ]),
+          decoration: BoxDecoration(color: C.lime, shape: BoxShape.circle),
+          child: Icon(Icons.smart_display_rounded, size: 32, color: C.onLime),
         ),
         const SizedBox(height: 16),
         Text(widget.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
         const SizedBox(height: 8),
         Text(widget.reward, textAlign: TextAlign.center, style: TextStyle(color: C.muted2, height: 1.4)),
         const SizedBox(height: 8),
-        Text('A short video starts in $_left s.', textAlign: TextAlign.center, style: TextStyle(color: C.muted, fontSize: 12.5)),
+        Text('Watch a short video to get it.', textAlign: TextAlign.center, style: TextStyle(color: C.muted, fontSize: 12.5)),
       ]),
       actionsAlignment: MainAxisAlignment.spaceBetween,
       actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text('Skip', style: TextStyle(color: C.muted, fontWeight: FontWeight.w700))),
-        FilledButton(
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text('No thanks', style: TextStyle(color: C.muted, fontWeight: FontWeight.w700))),
+        FilledButton.icon(
           onPressed: () => Navigator.of(context).pop(true),
           style: FilledButton.styleFrom(backgroundColor: C.lime, foregroundColor: C.onLime, shape: const StadiumBorder()),
-          child: const Text('Watch now', style: TextStyle(fontWeight: FontWeight.w800)),
+          icon: const Icon(Icons.play_arrow_rounded),
+          label: const Text('Watch video', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
       ],
     );
