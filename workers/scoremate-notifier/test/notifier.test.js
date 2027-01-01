@@ -330,3 +330,34 @@ test("morning digest lists today's big-league games that haven't started", async
   const many = { games: Array.from({ length: 6 }, (_, i) => ({ league: 'Saudi Pro League', home: `H${i}`, away: `A${i}`, state: 'pre' })) };
   assert.match(digest(many, ['SaudiArabiaProLeague']).body, /\+2 more$/);
 });
+
+test('fixtures: rounds with exact UTC kick-off, crests by team name, stale pick', async () => {
+  const { fetchLeague, pickStale, publicPayload, kickoff, teamKey } = await import('../src/fixtures.js');
+  assert.equal(kickoff({ strTimestamp: '2027-01-03T14:00:00' }), Date.UTC(2027, 0, 3, 14, 0));
+  assert.equal(kickoff({ dateEvent: '2027-01-03', strTime: '19:45:00' }), Date.UTC(2027, 0, 3, 19, 45));
+  assert.equal(teamKey('Bodø/Glimt'), 'bodoglimt');
+  const seen = [];
+  const ev = (id, r, h, a, ts) => ({ idEvent: id, intRound: String(r), strSeason: '2026-2027', strHomeTeam: h, strAwayTeam: a, strTimestamp: ts, strHomeTeamBadge: `https://x/${h}.png`, strAwayTeamBadge: `https://x/${a}.png`, strStatus: 'NS' });
+  const fetchImpl = async (url) => {
+    const u = new URL(url);
+    seen.push(u.pathname.split('/').pop() + u.search);
+    const json = (v) => new Response(JSON.stringify(v));
+    if (u.pathname.endsWith('lookupleague.php')) return json({ leagues: [{ strLeague: 'English Premier League', strBadge: 'https://x/epl.png', strCurrentSeason: '2026-2027' }] });
+    if (u.pathname.endsWith('eventsnextleague.php')) return json({ events: [ev('1', 20, 'Leeds United', 'Everton', '2027-01-05T19:30:00')] });
+    if (u.search.includes('r=20')) return json({ events: [ev('1', 20, 'Leeds United', 'Everton', '2027-01-05T19:30:00'), ev('2', 20, 'Arsenal', 'Brentford', '2027-01-05T19:45:00')] });
+    if (u.search.includes('r=21')) return json({ events: [ev('3', 21, 'Chelsea', 'Sunderland', '2027-01-16T15:00:00')] });
+    return json({});
+  };
+  const l = await fetchLeague(4328, fetchImpl);
+  assert.equal(seen.length, 4);
+  assert.equal(l.badge, 'https://x/epl.png');
+  assert.deepEqual(l.events.map((e) => e.id), ['1', '2', '3']);
+  assert.equal(l.events[0].t, Date.UTC(2027, 0, 5, 19, 30));
+  assert.equal(l.logos.leedsunited, 'https://x/Leeds United.png');
+  const now = Date.UTC(2027, 0, 4);
+  assert.equal(pickStale(['EnglandPremierLeague', 'ItalySerieA', 'NotMapped'], { EnglandPremierLeague: { updatedAt: now - 60000 } }, now), 'ItalySerieA');
+  assert.equal(pickStale(['EnglandPremierLeague'], { EnglandPremierLeague: { updatedAt: now - 60000 } }, now), null);
+  const pub = publicPayload({ fixtures: { EnglandPremierLeague: { ...l, events: [...l.events, { id: 'old', t: now - 5 * 86400000 }] } }, logos: l.logos }, now);
+  assert.deepEqual(pub.leagues.EnglandPremierLeague.events.map((e) => e.id), ['1', '2', '3']);
+  assert.equal(pub.leagueBadges.EnglandPremierLeague, 'https://x/epl.png');
+});

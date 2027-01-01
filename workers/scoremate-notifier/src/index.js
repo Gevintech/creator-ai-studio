@@ -10,6 +10,7 @@ import { diff, digest, finalAlert, lastEventText, snapshot, topicsFor, adminTopi
 import { buildMessage, send } from './fcm.js';
 import { accessToken } from './google.js';
 import { Rtdb } from './rtdb.js';
+import { TSDB_LEAGUES, fetchLeague, pickStale, publicPayload } from './fixtures.js';
 
 const int = (v, d) => {
   const n = parseInt(String(v ?? ''), 10);
@@ -288,6 +289,26 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
           log({ kind: 'digest', ok: false, error: String(e.message || e).slice(0, 200) });
         }
       }
+      // Fixtures and crests: one competition per run, each refreshed every 3 hours,
+      // skipped on busy runs so the run stays within the free plan's request limit.
+      next.fixturesAt = { ...((state && state.fixturesAt) || {}) };
+      if (status.sent <= 15) {
+        const keys = Array.isArray(cfg.leagues) && cfg.leagues.length ? cfg.leagues.map((l) => l && l.key).filter(Boolean) : Object.keys(TSDB_LEAGUES);
+        const ordered = [...keys.filter((k) => big.has(k)), ...keys.filter((k) => !big.has(k))];
+        const key = pickStale(ordered, Object.fromEntries(Object.entries(next.fixturesAt).map(([k, at]) => [k, { updatedAt: at }])), now);
+        if (key) {
+          next.fixturesAt[key] = now; // even on failure, so one bad league can't block the rest
+          try {
+            const l = await fetchLeague(TSDB_LEAGUES[key], fetchImpl, typeof cfg.logoApiKey === 'string' ? cfg.logoApiKey : '123');
+            const update = { [`fixtures/${key}`]: { name: l.name, badge: l.badge, season: l.season, round: l.round, events: l.events, updatedAt: now } };
+            for (const [k, url] of Object.entries(l.logos)) if (k) update[`logos/${k}`] = url;
+            await db.patch('public', update);
+            status.fixtures = `${key}: ${l.events.length} games`;
+          } catch (e) {
+            status.fixtures = `${key}: ${String(e.message || e).slice(0, 120)}`;
+          }
+        }
+      }
       next.updatedAt = now;
       await db.put('notifier/state', next);
     } else {
@@ -383,6 +404,26 @@ export default {
   // Health check; /check says which setup step fails. Nothing private is returned.
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/fixtures') {
+      // Cached at Cloudflare's edge for 10 minutes: phones share one copy.
+      const cache = typeof caches !== 'undefined' ? caches.default : null;
+      const cacheKey = new Request(`${url.origin}/fixtures`);
+      const hit = cache && (await cache.match(cacheKey));
+      if (hit) return hit;
+      let res;
+      try {
+        const sa = readServiceAccount(env.FIREBASE_SERVICE_ACCOUNT);
+        const db = new Rtdb(env.RTDB_URL, await accessToken(sa));
+        const body = JSON.stringify(publicPayload(await db.get('public'), Date.now()));
+        res = new Response(body, {
+          headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=600', 'access-control-allow-origin': '*' },
+        });
+        if (cache) await cache.put(cacheKey, res.clone());
+      } catch (e) {
+        res = new Response(JSON.stringify({ error: String(e.message || e).slice(0, 160) }), { status: 503, headers: { 'content-type': 'application/json' } });
+      }
+      return res;
+    }
     if (url.pathname === '/send-now') {
       const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS' };
       if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
