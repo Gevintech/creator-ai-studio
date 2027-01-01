@@ -7,6 +7,9 @@ import 'remote_settings.dart';
 
 const databaseUrl = 'https://creator-ai-76991-default-rtdb.firebaseio.com';
 
+/// The Cloudflare Worker that sends pushes and alerts (workers/scoremate-notifier).
+const notifierUrl = 'https://scoremate-notifier.gevintechsolutions.workers.dev';
+
 class FeedCheck {
   final int status;
   final int millis;
@@ -316,12 +319,25 @@ class FirebaseBackend extends AdminBackend {
   Future<void> setAdmin(String uid, bool admin) => admin ? _send('PUT', 'admins/$uid', true) : _send('DELETE', 'admins/$uid');
 
   @override
-  Future<void> queuePush(Map<String, dynamic> push) => _send('POST', 'push/outbox', {
-        ...push,
-        'status': 'pending',
-        'createdAt': {'.sv': 'timestamp'},
-        'createdBy': email ?? '',
-      });
+  Future<void> queuePush(Map<String, dynamic> push) async {
+    await _send('POST', 'push/outbox', {
+      ...push,
+      'status': 'pending',
+      'createdAt': {'.sv': 'timestamp'},
+      'createdBy': email ?? '',
+    });
+    // Ask the notifier to send it now instead of at its next once-a-minute run.
+    // Best effort: if this fails, the minute run still sends it.
+    final sendAt = push['sendAt'];
+    if (sendAt is int && sendAt > DateTime.now().millisecondsSinceEpoch) return;
+    try {
+      final token = await _auth.currentUser?.getIdToken();
+      if (token == null) return;
+      await _client
+          .post(Uri.parse('$notifierUrl/send-now'), headers: {'authorization': 'Bearer $token'})
+          .timeout(const Duration(seconds: 20));
+    } catch (_) {}
+  }
 
   @override
   Future<List<PushItem>> pushHistory() async {

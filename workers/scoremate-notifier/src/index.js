@@ -93,6 +93,14 @@ export async function check(env, fetchImpl = fetch) {
     out.database = 'OK: Firebase database reachable';
     out.lastRun = st && st.lastRun ? new Date(st.lastRun).toISOString() : null;
     out.lastError = (st && st.error) || '';
+    if (st) out.lastStats = `${st.liveMatches ?? 0} live matches watched, ${st.alerts ?? 0} alerts found, ${st.sent ?? 0} sent, ${st.failed ?? 0} failed`;
+    try {
+      const day = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+      const log = (await db.get(`notifier/log/${day}`)) || {};
+      const items = Object.values(log);
+      const goals = items.filter((e) => e && /goal/i.test(String(e.kind || e.title || ''))).length;
+      out.today = `${items.length} notifications sent today (${goals} goal alerts)`;
+    } catch {}
   } catch (e) {
     out.database = 'Database failed: ' + String(e.message || e);
     return out;
@@ -115,6 +123,39 @@ export async function check(env, fetchImpl = fetch) {
     out.api = `Football API request failed via ${via}: ${String(e.message || e).slice(0, 160)}`;
   }
   return out;
+}
+
+/** Sends the admin's queued pushes (/push/outbox). Claims each one first so a cron run
+ *  and a "send now" request don't both send it. */
+async function outboxPass({ db, now, doSend, status }) {
+  const outbox = (await db.get('push/outbox', '?orderBy=%22status%22&equalTo=%22pending%22&limitToFirst=5')) || {};
+  for (const [key, p] of Object.entries(outbox)) {
+    if (!p || p.status !== 'pending') continue;
+    if (p.sendAt && p.sendAt > now) continue; // scheduled for later
+    await db.patch('', { [`push/outbox/${key}/status`]: 'sending' });
+    const topic = adminTopic(p.target, p.targetId);
+    const update = {};
+    if (!topic || !p.title) {
+      update[`push/outbox/${key}/status`] = 'error';
+      update[`push/outbox/${key}/error`] = 'Missing title or target';
+    } else {
+      const payload = buildMessage({
+        topics: [topic],
+        title: String(p.title).slice(0, 120),
+        body: String(p.body || '').slice(0, 400),
+        data: { kind: 'admin', matchId: p.matchId || (p.target === 'match' ? p.targetId : ''), link: p.link || '' },
+        ttlSeconds: 6 * 3600,
+        image: typeof p.image === 'string' && p.image.startsWith('https://') ? p.image : undefined,
+      });
+      const ok = await doSend(payload, { kind: 'admin', title: p.title, body: p.body || '', topic });
+      update[`push/outbox/${key}/status`] = ok ? 'sent' : 'error';
+      update[`push/outbox/${key}/sentAt`] = now;
+      if (!ok) update[`push/outbox/${key}/error`] = 'Sending failed, see the alerts log';
+    }
+    status.outbox++;
+    await db.patch('', update);
+  }
+
 }
 
 export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
@@ -147,32 +188,7 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
   const api = typeof cfg.apiUrl === 'string' && cfg.apiUrl.startsWith('https://') ? cfg.apiUrl.replace(/\/$/, '') : env.API_URL;
 
   // 1. Admin pushes.
-  const outbox = (await db.get('push/outbox', '?orderBy=%22status%22&equalTo=%22pending%22&limitToFirst=5')) || {};
-  for (const [key, p] of Object.entries(outbox)) {
-    if (!p || p.status !== 'pending') continue;
-    if (p.sendAt && p.sendAt > now) continue; // scheduled for later
-    const topic = adminTopic(p.target, p.targetId);
-    const update = {};
-    if (!topic || !p.title) {
-      update[`push/outbox/${key}/status`] = 'error';
-      update[`push/outbox/${key}/error`] = 'Missing title or target';
-    } else {
-      const payload = buildMessage({
-        topics: [topic],
-        title: String(p.title).slice(0, 120),
-        body: String(p.body || '').slice(0, 400),
-        data: { kind: 'admin', matchId: p.matchId || (p.target === 'match' ? p.targetId : ''), link: p.link || '' },
-        ttlSeconds: 6 * 3600,
-        image: typeof p.image === 'string' && p.image.startsWith('https://') ? p.image : undefined,
-      });
-      const ok = await doSend(payload, { kind: 'admin', title: p.title, body: p.body || '', topic });
-      update[`push/outbox/${key}/status`] = ok ? 'sent' : 'error';
-      update[`push/outbox/${key}/sentAt`] = now;
-      if (!ok) update[`push/outbox/${key}/error`] = 'Sending failed, see the alerts log';
-    }
-    status.outbox++;
-    await db.patch('', update);
-  }
+  await outboxPass({ db, now, doSend, status });
 
   // 2. Match alerts.
   if (cfg.alertsEnabled !== false) {
@@ -261,6 +277,53 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
   return status;
 }
 
+/** Reads the uid from a Firebase ID token (the signature is checked by the database below). */
+function uidOf(idToken) {
+  try {
+    const part = idToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    const j = JSON.parse(atob(part + '='.repeat((4 - (part.length % 4)) % 4)));
+    return typeof j.user_id === 'string' ? j.user_id : typeof j.sub === 'string' ? j.sub : '';
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * POST /send-now from the admin app, with the admin's Firebase ID token: sends the queued
+ * pushes at once instead of at the next minute. The database checks the token and that
+ * /admins/{uid} is true (rules let each user read only their own entry).
+ */
+export async function sendNow(env, idToken, fetchImpl = fetch, now = Date.now()) {
+  const uid = uidOf(idToken || '');
+  if (!uid || !/^[A-Za-z0-9_-]{1,128}$/.test(uid)) return { ok: false, status: 401, error: 'Sign in again' };
+  const base = String(env.RTDB_URL || '').replace(/\/$/, '');
+  const r = await fetchImpl(`${base}/admins/${uid}.json?auth=${encodeURIComponent(idToken)}`);
+  if (!r.ok || (await r.json()) !== true) return { ok: false, status: 403, error: 'Not an admin' };
+  const sa = readServiceAccount(env.FIREBASE_SERVICE_ACCOUNT);
+  const projectId = env.FIREBASE_PROJECT_ID || sa.project_id;
+  const token = await accessToken(sa, fetchImpl);
+  const db = new Rtdb(env.RTDB_URL, token, fetchImpl);
+  const status = { sent: 0, failed: 0, outbox: 0 };
+  const logs = {};
+  let n = 0;
+  const doSend = async (payload, entry) => {
+    const at = `log/${dayKey(now)}/${now}_${String(n++).padStart(3, '0')}`;
+    try {
+      await send(projectId, token, payload, fetchImpl);
+      status.sent++;
+      logs[at] = { at: now, ...entry, ok: true };
+      return true;
+    } catch (e) {
+      status.failed++;
+      logs[at] = { at: now, ...entry, ok: false, error: String(e.message || e).slice(0, 200) };
+      return false;
+    }
+  };
+  await outboxPass({ db, now, doSend, status });
+  if (Object.keys(logs).length) await db.patch('notifier', logs);
+  return { ok: true, status: 200, ...status };
+}
+
 async function runAll(env) {
   const cycles = Math.min(Math.max(int(env.CYCLES, 1), 1), 3);
   for (let i = 0; i < cycles; i++) {
@@ -291,6 +354,19 @@ export default {
   // Health check; /check says which setup step fails. Nothing private is returned.
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/send-now') {
+      const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'POST, OPTIONS' };
+      if (request.method === 'OPTIONS') return new Response(null, { headers: cors });
+      if (request.method !== 'POST') return new Response('POST only', { status: 405, headers: cors });
+      const auth = request.headers.get('authorization') || '';
+      let r;
+      try {
+        r = await sendNow(env, auth.replace(/^Bearer\s+/i, ''));
+      } catch (e) {
+        r = { ok: false, status: 500, error: String(e.message || e).slice(0, 200) };
+      }
+      return new Response(JSON.stringify(r), { status: r.status, headers: { ...cors, 'content-type': 'application/json' } });
+    }
     if (url.pathname === '/check') {
       const r = await check(env);
       const row = (k, v) => `<p><b>${k}</b><br>${String(v ?? '').replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c])}</p>`;
@@ -298,7 +374,7 @@ export default {
 <body style="font-family:sans-serif;background:#0a0e13;color:#e9eef3;padding:18px;line-height:1.4">
 <h2 style="color:${r.ok ? '#c6ff3d' : '#ffb020'}">${r.ok ? 'Notifier is set up' : 'Notifier needs a fix'}</h2>
 ${row('1. Key', r.key)}${r.project ? row('Project', r.project) : ''}${r.google ? row('2. Google', r.google) : ''}${r.database ? row('3. Database', r.database) : ''}${r.api ? row('4. Football API', r.api) : ''}
-${r.database.startsWith('OK') ? row('Last run', r.lastRun || 'not yet (runs every minute)') + (r.lastError ? row('Last error', r.lastError) : '') : ''}</body>`;
+${r.database.startsWith('OK') ? row('Last run', r.lastRun || 'not yet (runs every minute)') + (r.lastStats ? row('Last run found', r.lastStats) : '') + (r.today ? row('Today', r.today) : '') + (r.lastError ? row('Last error', r.lastError) : '') : ''}</body>`;
       return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     }
     return new Response(JSON.stringify({ service: 'scoremate-notifier', ok: true, check: '/check' }), {

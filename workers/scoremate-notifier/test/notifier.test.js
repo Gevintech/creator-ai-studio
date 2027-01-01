@@ -185,7 +185,8 @@ test('a full run: admin push, match alerts with scorer, status and log', async (
   assert.equal(goal.notification.body, "Arsenal 1-0 Chelsea · B. Saka 23'");
   assert.match(goal.condition, /'featured_goal' in topics/);
   assert.equal(goal.data.matchId, '1');
-  assert.deepEqual(patches[0], ['', { 'push/outbox/p1/status': 'sent', 'push/outbox/p1/sentAt': Date.UTC(2026, 11, 31, 12, 30) }]);
+  assert.deepEqual(patches[0], ['', { 'push/outbox/p1/status': 'sending' }], 'claimed before sending');
+  assert.deepEqual(patches[1], ['', { 'push/outbox/p1/status': 'sent', 'push/outbox/p1/sentAt': Date.UTC(2026, 11, 31, 12, 30) }]);
   const final = patches.at(-1);
   assert.equal(final[0], 'notifier');
   assert.equal(final[1].status.sent, 2);
@@ -268,4 +269,35 @@ test('football API goes through the service binding when there is one', async ()
   let publicCalls = 0;
   await apiFetch({ API_URL: 'https://api.example' }, 'https://api.example/live', undefined, async () => (publicCalls++, new Response('[]')));
   assert.equal(publicCalls, 1);
+});
+
+test('send now: only a signed-in admin, sends the queued push at once', async () => {
+  const { sendNow } = await import('../src/index.js');
+  resetTokenCache();
+  const { sa } = await testAccount();
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const idToken = `${b64({ alg: 'RS256' })}.${b64({ user_id: 'admin1' })}.sig`;
+  const sent = [];
+  const mk = (isAdmin) => async (url, init = {}) => {
+    const u = new URL(url);
+    const json = (v) => new Response(JSON.stringify(v));
+    if (u.pathname === '/admins/admin1.json') {
+      assert.equal(u.searchParams.get('auth'), idToken);
+      return json(isAdmin ? true : null);
+    }
+    if (u.hostname === 'oauth2.googleapis.com') return json({ access_token: 'tok', expires_in: 3600 });
+    if (u.hostname === 'fcm.googleapis.com') return (sent.push(JSON.parse(init.body).message), json({ name: 'x' }));
+    if (u.hostname === 'db.test' && (init.method || 'GET') === 'GET' && u.pathname === '/push/outbox.json')
+      return json({ p1: { title: 'Hello', target: 'all', status: 'pending', createdAt: 1 } });
+    return json({});
+  };
+  const env = { FIREBASE_SERVICE_ACCOUNT: JSON.stringify(sa), RTDB_URL: 'https://db.test', FIREBASE_PROJECT_ID: 'demo' };
+  assert.equal((await sendNow(env, 'garbage', mk(true))).status, 401);
+  assert.equal((await sendNow(env, idToken, mk(false))).status, 403);
+  assert.equal(sent.length, 0);
+  const r = await sendNow(env, idToken, mk(true));
+  assert.equal(r.ok, true);
+  assert.equal(r.sent, 1);
+  assert.equal(sent[0].topic, 'all');
+  resetTokenCache();
 });

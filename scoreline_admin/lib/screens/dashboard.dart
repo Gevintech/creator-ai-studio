@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../admin_state.dart';
+import '../backend.dart';
 import '../theme.dart';
 
 import 'widgets.dart';
 
 /// The notifier's safe self-check page (says which setup step fails; shows no key).
-const notifierCheckUrl = 'https://scoremate-notifier.gevintechsolutions.workers.dev/check';
+const notifierCheckUrl = '$notifierUrl/check';
 
 /// Overview: both feeds, the notifier, what phones see now, and shortcuts.
 class DashboardSection extends StatelessWidget {
