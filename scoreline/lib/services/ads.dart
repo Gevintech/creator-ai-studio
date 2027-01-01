@@ -561,35 +561,49 @@ class _RewardIntroState extends State<_RewardIntro> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
+    // Watching is the default (the video starts by itself); Skip stays visible, as AdMob
+    // requires before a rewarded interstitial, but quiet.
+    return Dialog(
       backgroundColor: C.card,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        const SizedBox(height: 6),
-        SizedBox(
-          width: 64,
-          height: 64,
-          child: Stack(alignment: Alignment.center, children: [
-            SizedBox.expand(child: CircularProgressIndicator(value: _left / 5, strokeWidth: 5, color: C.lime, backgroundColor: C.bar)),
-            Text('$_left', style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-          ]),
-        ),
-        const SizedBox(height: 16),
-        Text(widget.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-        const SizedBox(height: 8),
-        Text(widget.reward, textAlign: TextAlign.center, style: TextStyle(color: C.muted2, height: 1.4)),
-        const SizedBox(height: 8),
-        Text('A short video starts in $_left s.', textAlign: TextAlign.center, style: TextStyle(color: C.muted, fontSize: 12.5)),
-      ]),
-      actionsAlignment: MainAxisAlignment.spaceBetween,
-      actions: [
-        TextButton(onPressed: () => Navigator.of(context).pop(false), child: Text('Skip', style: TextStyle(color: C.muted, fontWeight: FontWeight.w700))),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: FilledButton.styleFrom(backgroundColor: C.lime, foregroundColor: C.onLime, shape: const StadiumBorder()),
-          child: const Text('Watch now', style: TextStyle(fontWeight: FontWeight.w800)),
-        ),
-      ],
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 26, 24, 10),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Your video starts in', style: TextStyle(color: C.muted2, fontWeight: FontWeight.w700, fontSize: 14)),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: 96,
+            height: 96,
+            child: Stack(alignment: Alignment.center, children: [
+              SizedBox.expand(child: CircularProgressIndicator(value: _left / 5, strokeWidth: 7, color: C.lime, backgroundColor: C.bar)),
+              Text('$_left', style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w900)),
+            ]),
+          ),
+          const SizedBox(height: 18),
+          Text(widget.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          Text(widget.reward, textAlign: TextAlign.center, style: TextStyle(color: C.muted2, height: 1.4)),
+          const SizedBox(height: 18),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: () => Navigator.of(context).pop(true),
+              style: FilledButton.styleFrom(
+                backgroundColor: C.lime,
+                foregroundColor: C.onLime,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: const StadiumBorder(),
+              ),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: const Text('Watch now', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+            ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('Skip', style: TextStyle(color: C.muted, fontWeight: FontWeight.w600, fontSize: 13)),
+          ),
+        ]),
+      ),
     );
   }
 }
