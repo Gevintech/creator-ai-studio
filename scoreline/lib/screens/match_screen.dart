@@ -16,13 +16,14 @@ import 'league_screen.dart';
 import 'team_screen.dart';
 
 void openGame(BuildContext context, Game g) {
-  Ads.onMatchOpened();
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => MatchScreen(gameId: g.id, initial: g)));
+  Ads.onMatchOpened(context: context, matchId: g.id);
 }
 
 void openGameById(BuildContext context, String id) {
   final g = AppScope.read(context).scores.byId(id);
   Navigator.of(context).push(MaterialPageRoute(builder: (_) => MatchScreen(gameId: id, initial: g)));
+  Ads.onMatchOpened(context: context, matchId: id);
 }
 
 /// One match: header with score and tabs for summary, line-ups, stats, commentary,
