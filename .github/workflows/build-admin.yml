@@ -76,11 +76,22 @@ jobs:
       - name: Build APK
         run: flutter build apk --release --build-number=$PRODUCTION_BUILD_NUMBER
 
+      # A small APK for modern phones (64-bit ARM, ~20 MB): easier to download on a phone.
+      - name: Build small APK (64-bit phones)
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk build/app-release-universal.apk
+          flutter build apk --release --split-per-abi --target-platform android-arm64 --build-number=$PRODUCTION_BUILD_NUMBER
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk build/ScoreMate-Admin-phone.apk
+          mv build/app-release-universal.apk build/app/outputs/flutter-apk/app-release.apk
+          ls -la build/ScoreMate-Admin-phone.apk build/app/outputs/flutter-apk/app-release.apk
+
       - name: Publish GitHub Release
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: admin-${{ github.run_number }}
           name: ScoreMate Admin 1.0.0 (${{ env.PRODUCTION_BUILD_NUMBER }})
-          body: Signed ScoreMate Admin APK (package com.creatorai.admin). Install app-release.apk on your phone; do not upload it to Play.
-          files: scoreline_admin/build/app/outputs/flutter-apk/app-release.apk
+          body: Signed ScoreMate Admin APK (package com.creatorai.admin). On a phone, install ScoreMate-Admin-phone.apk (small, 64-bit phones); app-release.apk works on every device. Do not upload either to Play.
+          files: |
+            scoreline_admin/build/app/outputs/flutter-apk/app-release.apk
+            scoreline_admin/build/ScoreMate-Admin-phone.apk
