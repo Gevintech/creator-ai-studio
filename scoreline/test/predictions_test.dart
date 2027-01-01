@@ -48,4 +48,11 @@ void main() {
     s.markPushPrompted();
     expect(s.shouldPromptPush, isFalse);
   });
+
+  testWidgets('GO PRO at the top opens Premium', (t) async {
+    await pump(t, sampleFeed());
+    await t.tap(find.text('GO PRO'));
+    await settle(t);
+    expect(find.textContaining('Premium'), findsWidgets);
+  });
 }

@@ -10,6 +10,7 @@ import '../widgets/common.dart';
 import 'match_screen.dart';
 import 'shell.dart';
 import 'predictions_screen.dart';
+import 'premium_screen.dart';
 
 enum MatchFilter { all, live, favorites, upcoming, finished }
 
@@ -142,7 +143,8 @@ class _MatchesScreenState extends State<MatchesScreen> {
       padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const Expanded(child: Align(alignment: Alignment.centerLeft, child: AppTitle())),
+          const Expanded(child: FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: AppTitle())),
+          const SizedBox(width: 8),
           SquareIcon(
             icon: _searching ? Icons.close_rounded : Icons.search_rounded,
             tooltip: 'Search',
@@ -152,7 +154,10 @@ class _MatchesScreenState extends State<MatchesScreen> {
             }),
           ),
           const SizedBox(width: 8),
-          SquareIcon(icon: Icons.emoji_events_rounded, tooltip: 'Leagues', onTap: () => s.setTab(1)),
+          if (s.premium || s.settings.premiumEnabled)
+            _ProButton(active: s.premium)
+          else
+            SquareIcon(icon: Icons.emoji_events_rounded, tooltip: 'Leagues', onTap: () => s.setTab(1)),
         ]),
         const SizedBox(height: 6),
         Text(
@@ -291,6 +296,40 @@ class _AnnouncementCard extends StatelessWidget {
         ),
         IconButton(onPressed: onClose, tooltip: 'Dismiss', icon: Icon(Icons.close_rounded, size: 18, color: C.muted)),
       ]),
+    );
+  }
+}
+
+/// Gold "PRO" pill at the top: opens ScoreMate Premium (remove ads). Subscribers see a badge.
+class _ProButton extends StatelessWidget {
+  const _ProButton({required this.active});
+  final bool active;
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: active ? 'ScoreMate Premium' : 'Remove ads',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => openPremium(context),
+          child: Ink(
+            height: 44,
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              gradient: const LinearGradient(colors: [Color(0xFFFFD66B), Color(0xFFF5A623)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              boxShadow: [BoxShadow(color: const Color(0xFFF5A623).withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 4))],
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.workspace_premium_rounded, size: 19, color: Color(0xFF3A2500)),
+              const SizedBox(width: 4),
+              Text(active ? 'PRO' : 'GO PRO',
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, letterSpacing: 0.6, color: Color(0xFF3A2500))),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }
