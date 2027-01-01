@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
 import 'remote_settings.dart';
 import 'services/ads.dart';
+import 'services/logos.dart';
+import 'predictions.dart';
 import 'services/billing.dart';
 import 'services/football_api.dart';
 import 'services/push.dart';
@@ -35,6 +37,7 @@ class AppState extends ChangeNotifier {
         push = push ?? NoPush(),
         api = api ?? FootballApi.instance {
     this.scores.addListener(notifyListeners);
+    this.scores.addListener(_settlePredictions);
     this.remote.addListener(_applySettings);
   }
 
@@ -62,6 +65,15 @@ class AppState extends ChangeNotifier {
   bool featuredAlerts = true;
   bool pushAllowed = false;
   bool askedPushPermission = false;
+
+  /// The full-screen "turn on alerts" prompt: how often and when it was last shown.
+  int pushPromptCount = 0;
+  DateTime? pushPromptAt;
+
+  /// Score predictions, the daily visit streak and the best streak.
+  final Map<String, Prediction> _predictions = {};
+  int streak = 0;
+  int bestStreak = 0;
 
   String dismissedAnnouncement = '';
   int tab = 0;
@@ -114,12 +126,23 @@ class AppState extends ChangeNotifier {
     newsAlerts = p.getBool('news_alerts') ?? true;
     featuredAlerts = p.getBool('featured_alerts') ?? true;
     askedPushPermission = p.getBool('asked_push') ?? false;
+    pushPromptCount = p.getInt('push_prompts') ?? 0;
+    final promptAt = p.getInt('push_prompt_at');
+    pushPromptAt = promptAt == null ? null : DateTime.fromMillisecondsSinceEpoch(promptAt);
+    try {
+      for (final raw in jsonDecode(p.getString('predictions') ?? '[]') as List) {
+        final pr = Prediction.fromJson(raw);
+        if (pr != null) _predictions[pr.id] = pr;
+      }
+    } catch (_) {}
+    _countVisit(p);
     _subscribed = (p.getStringList('push_topics') ?? const []).toSet();
     dismissedAnnouncement = p.getString('dismissed_announcement') ?? '';
     themeChoice = ThemeChoice.values.asNameMap()[p.getString('theme')] ?? ThemeChoice.system;
     premium = p.getBool('premium') ?? false;
     Ads.premium = premium;
     await Ads.loadSaved();
+    await Logos.load();
     platformBrightness = WidgetsBinding.instance.platformDispatcher.platformBrightness;
     _applyTheme();
     await remote.loadCached();
@@ -187,6 +210,11 @@ class AppState extends ChangeNotifier {
   void _applySettings({bool initial = false}) {
     final s = remote.settings;
     Ads.settings = s;
+    if (Logos.on != s.teamLogos) {
+      Logos.on = s.teamLogos;
+      Logos.changes.value++;
+    }
+    Logos.apiKey = s.logoApiKey;
     api.base = s.apiUrl;
     scores.configure(api: s.apiUrl, backup: s.scoresUrl, backupEnabled: s.backupEnabled, pollSeconds: s.safePollSeconds);
     if (!initial) syncTopics();
@@ -295,6 +323,92 @@ class AppState extends ChangeNotifier {
 
   /// Asks for notification permission once, the first time the user turns on an
   /// alert. Returns whether alerts can be shown.
+  // ---------- alerts prompt ----------
+
+  /// The full-screen prompt shows on first launch, then (while alerts stay off)
+  /// at most once a day, up to 6 times in all.
+  bool get shouldPromptPush {
+    if (!settings.alertsEnabled || pushAllowed || pushPromptCount >= 6) return false;
+    final at = pushPromptAt;
+    return at == null || DateTime.now().difference(at) > const Duration(hours: 20);
+  }
+
+  void markPushPrompted() {
+    pushPromptCount++;
+    pushPromptAt = DateTime.now();
+    _prefs?.setInt('push_prompts', pushPromptCount);
+    _prefs?.setInt('push_prompt_at', pushPromptAt!.millisecondsSinceEpoch);
+  }
+
+  // ---------- predictions and streak ----------
+
+  static String _day(DateTime t) => '${t.year}-${t.month}-${t.day}';
+
+  void _countVisit(SharedPreferences p) {
+    final today = DateTime.now();
+    final last = p.getString('streak_day');
+    streak = p.getInt('streak') ?? 0;
+    bestStreak = p.getInt('best_streak') ?? 0;
+    if (last == _day(today)) return;
+    streak = last == _day(today.subtract(const Duration(days: 1))) ? streak + 1 : 1;
+    if (streak > bestStreak) bestStreak = streak;
+    p.setString('streak_day', _day(today));
+    p.setInt('streak', streak);
+    p.setInt('best_streak', bestStreak);
+  }
+
+  List<Prediction> get predictions => _predictions.values.toList()
+    ..sort((a, b) => (b.kickoff ?? DateTime(0)).compareTo(a.kickoff ?? DateTime(0)));
+
+  Prediction? predictionFor(String id) => _predictions[id];
+
+  int get predictionPoints => _predictions.values.fold(0, (t, p) => t + p.points);
+
+  int get exactHits => _predictions.values.where((p) => p.exact).length;
+
+  /// Picks can be made or changed until kick-off.
+  bool canPredict(Game g) => g.state == GameState.pre && (g.kickoff == null || g.kickoff!.isAfter(DateTime.now()));
+
+  void predict(Game g, int h, int a) {
+    if (!canPredict(g)) return;
+    final old = _predictions[g.id];
+    _predictions[g.id] = Prediction(
+        id: g.id, home: g.home, away: g.away, league: g.league, kickoff: g.kickoff, h: h, a: a, doubled: old?.doubled ?? false);
+    _savePredictions();
+  }
+
+  void doublePrediction(String id) {
+    final p = _predictions[id];
+    if (p == null || p.settled || p.doubled) return;
+    _predictions[id] = p.copyWith(doubled: true);
+    _savePredictions();
+  }
+
+  /// Scores finished matches (from the live feed or an opened match page).
+  void settleFrom(Game g) {
+    final p = _predictions[g.id];
+    if (p == null || p.settled || g.state != GameState.post || !g.hasScore) return;
+    _predictions[g.id] = p.copyWith(finalH: g.homeScore, finalA: g.awayScore);
+    _savePredictions();
+  }
+
+  void _settlePredictions() {
+    if (_predictions.values.every((p) => p.settled)) return;
+    for (final g in scores.games) {
+      settleFrom(g);
+    }
+  }
+
+  void _savePredictions() {
+    // Keep the newest 200.
+    final keep = predictions.take(200).toList();
+    _predictions
+      ..clear()
+      ..addEntries(keep.map((p) => MapEntry(p.id, p)));
+    _prefs?.setString('predictions', jsonEncode([for (final p in keep) p.toJson()]));
+    notifyListeners();
+  }
+
   Future<bool> ensurePushPermission({bool force = false}) async {
     if (pushAllowed) return true;
     if (askedPushPermission && !force) return false;

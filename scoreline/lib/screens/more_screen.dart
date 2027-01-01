@@ -8,6 +8,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'notifications_screen.dart';
+import 'predictions_screen.dart';
 import 'premium_screen.dart';
 import 'shell.dart';
 
@@ -71,6 +72,10 @@ class MoreScreen extends StatelessWidget {
                 },
               ),
           ]),
+        card([
+          tile(Icons.sports_score_rounded, 'Predictions',
+              sub: '${s.predictionPoints} pts · ${s.streak}-day streak', onTap: () => openPredictions(context)),
+        ]),
         if (s.settings.alertsEnabled)
           card([
             tile(Icons.notifications_rounded, 'Notifications',

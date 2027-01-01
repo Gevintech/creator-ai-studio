@@ -6,9 +6,10 @@ import '../services/ads.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'article_screen.dart';
 import 'shell.dart';
 
-/// Football headlines. Each story opens on the publisher's site.
+/// Football headlines. Each story opens inside the app.
 class NewsScreen extends StatefulWidget {
   const NewsScreen({super.key});
   @override
@@ -51,13 +52,13 @@ class _NewsScreenState extends State<NewsScreen> {
             } else {
               for (var i = 0; i < items.length; i++) {
                 children.add(i == 0 ? _TopStory(item: items[i]) : _NewsRow(item: items[i]));
-                if (i == 3 || (i > 3 && i % 8 == 3)) children.add(BannerSlot(key: ValueKey('news-ad-$i')));
+                if (i == 3 || (i > 3 && i % 8 == 3)) children.add(BannerSlot(key: ValueKey('news-ad-$i'), large: i == 3));
               }
               final src = items.first.source;
               if (src.isNotEmpty) {
                 children.add(Padding(
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
-                  child: Text('Headlines from $src. Stories open on the publisher\'s website.',
+                  child: Text('Headlines from $src.',
                       textAlign: TextAlign.center, style: TextStyle(color: C.muted, fontSize: 11.5)),
                 ));
               }
@@ -94,9 +95,9 @@ class _TopStory extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => openLink(item.link),
+          onTap: () => openArticle(context, item),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            AspectRatio(aspectRatio: 16 / 9, child: _image(item.image)),
+            AspectRatio(aspectRatio: 16 / 9, child: _image(largeImage(item.image))),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -122,7 +123,7 @@ class _NewsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () => openLink(item.link),
+      onTap: () => openArticle(context, item),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [

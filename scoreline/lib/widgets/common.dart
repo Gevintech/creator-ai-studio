@@ -1,7 +1,9 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import 'package:url_launcher/url_launcher.dart';
 
+import '../services/logos.dart';
 import '../services/ads.dart';
 import '../config.dart';
 import '../models.dart';
@@ -147,7 +149,8 @@ class SquareIcon extends StatelessWidget {
   }
 }
 
-/// Round badge with a team's initials (the scores feed has no logos).
+/// The club crest (from TheSportsDB, by name), or a round badge with the team's
+/// initials while the crest loads or when there is none.
 class TeamBadge extends StatelessWidget {
   const TeamBadge({super.key, required this.name, this.size = 24});
   final String name;
@@ -167,6 +170,31 @@ class TeamBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: Logos.changes,
+      builder: (context, _, _) {
+        final url = Logos.urlFor(name);
+        if (url == null) return _initials();
+        final test = Logos.testImage;
+        if (test != null) return Image(image: test(url), width: size, height: size, fit: BoxFit.contain);
+        return SizedBox(
+          width: size,
+          height: size,
+          child: CachedNetworkImage(
+            imageUrl: Logos.sized(url, size),
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+            fadeInDuration: const Duration(milliseconds: 180),
+            placeholder: (_, _) => _initials(),
+            errorWidget: (_, _, _) => _initials(),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _initials() {
     final c = _palette[name.codeUnits.fold<int>(0, (a, b) => a + b) % _palette.length];
     return Container(
       width: size,
@@ -193,15 +221,21 @@ class LeagueHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
+      padding: const EdgeInsets.fromLTRB(18, 16, 20, 8),
       child: Row(children: [
-        Icon(icon ?? Icons.sports_soccer_rounded, size: 15, color: C.muted2),
-        const SizedBox(width: 8),
+        Container(
+          width: 24,
+          height: 24,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(color: C.card2, borderRadius: BorderRadius.circular(7), border: Border.all(color: C.line)),
+          child: Icon(icon ?? Icons.emoji_events_rounded, size: 14, color: C.accent),
+        ),
+        const SizedBox(width: 10),
         Expanded(
           child: Text(label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: C.muted2)),
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: C.text, letterSpacing: -0.1)),
         ),
       ]),
     );
@@ -238,7 +272,7 @@ class GameCard extends StatelessWidget {
     Widget teamRow(String name, bool loses, int reds) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 3),
           child: Row(children: [
-            TeamBadge(name: name, size: 24),
+            TeamBadge(name: name, size: 26),
             const SizedBox(width: 10),
             Flexible(
               child: Text(name,
@@ -399,6 +433,34 @@ class SectionCard extends StatelessWidget {
 }
 
 /// Recent results as W / D / L squares (newest last).
+/// Recent results as small dots (green win, grey draw, red loss), newest last.
+class FormDots extends StatelessWidget {
+  const FormDots({super.key, required this.form, this.size = 8});
+  final String form;
+  final double size;
+  @override
+  Widget build(BuildContext context) {
+    final all = form.toUpperCase().split('').where((c) => 'WDL'.contains(c)).toList();
+    final letters = all.length > 5 ? all.sublist(all.length - 5) : all;
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      for (final c in letters)
+        Container(
+          width: size,
+          height: size,
+          margin: EdgeInsets.symmetric(horizontal: size * 0.22),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: switch (c) {
+              'W' => const Color(0xFF22C55E),
+              'L' => C.live,
+              _ => const Color(0xFF9AA6B4),
+            },
+          ),
+        ),
+    ]);
+  }
+}
+
 class FormBadges extends StatelessWidget {
   const FormBadges({super.key, required this.form, this.size = 20});
   final String form;

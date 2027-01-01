@@ -102,6 +102,10 @@ class RemoteSettings {
 
   // Content
   final bool newsEnabled;
+
+  /// Club crests from TheSportsDB (by team name); [logoApiKey] '123' is the free key.
+  final bool teamLogos;
+  final String logoApiKey;
   final bool playersEnabled;
   final bool alertsEnabled; // match alerts (push notifications)
 
@@ -111,6 +115,9 @@ class RemoteSettings {
   /// Offer ScoreMate Premium (subscription that removes ads). Existing subscribers keep it either way.
   final bool premiumEnabled;
   final bool bannersEnabled;
+
+  /// Large 300x250 ads in the match summary, news and articles (pay more than small banners).
+  final bool bigAdsEnabled;
   final bool interstitialEnabled;
   final int interstitialEvery;
   final int interstitialGapMinutes;
@@ -150,11 +157,14 @@ class RemoteSettings {
     this.featured = const [],
     this.hidden = const [],
     this.newsEnabled = true,
+    this.teamLogos = true,
+    this.logoApiKey = '123',
     this.playersEnabled = true,
     this.alertsEnabled = true,
     this.adsEnabled = true,
     this.premiumEnabled = true,
     this.bannersEnabled = true,
+    this.bigAdsEnabled = true,
     this.interstitialEnabled = true,
     this.interstitialEvery = 3,
     this.interstitialGapMinutes = 2,
@@ -205,11 +215,17 @@ class RemoteSettings {
       featured: _l(j['featured'], d.featured),
       hidden: _l(j['hidden'], d.hidden),
       newsEnabled: _b(j['newsEnabled'], d.newsEnabled),
+      teamLogos: _b(j['teamLogos'], d.teamLogos),
+      logoApiKey: () {
+        final k = _s(j['logoApiKey'], d.logoApiKey).trim();
+        return RegExp(r'^[A-Za-z0-9]{1,64}$').hasMatch(k) ? k : d.logoApiKey;
+      }(),
       playersEnabled: _b(j['playersEnabled'], d.playersEnabled),
       alertsEnabled: _b(j['alertsEnabled'], d.alertsEnabled),
       adsEnabled: _b(j['adsEnabled'], d.adsEnabled),
       premiumEnabled: _b(j['premiumEnabled'], d.premiumEnabled),
       bannersEnabled: _b(j['bannersEnabled'], d.bannersEnabled),
+      bigAdsEnabled: _b(j['bigAdsEnabled'], d.bigAdsEnabled),
       interstitialEnabled: _b(j['interstitialEnabled'], d.interstitialEnabled),
       interstitialEvery: _i(j['interstitialEvery'], d.interstitialEvery).clamp(2, 50),
       interstitialGapMinutes: _i(j['interstitialGapMinutes'], d.interstitialGapMinutes).clamp(1, 120),
@@ -243,11 +259,14 @@ class RemoteSettings {
         'featured': featured,
         'hidden': hidden,
         'newsEnabled': newsEnabled,
+        'teamLogos': teamLogos,
+        'logoApiKey': logoApiKey,
         'playersEnabled': playersEnabled,
         'alertsEnabled': alertsEnabled,
         'adsEnabled': adsEnabled,
         'premiumEnabled': premiumEnabled,
         'bannersEnabled': bannersEnabled,
+        'bigAdsEnabled': bigAdsEnabled,
         'interstitialEnabled': interstitialEnabled,
         'interstitialEvery': interstitialEvery,
         'interstitialGapMinutes': interstitialGapMinutes,

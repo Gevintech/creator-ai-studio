@@ -11,7 +11,7 @@ ScoreMate: Football Live Score
 
 **Short description** (80 max)
 ```
-Live football scores, goal alerts, line-ups, stats, tables and news. Free.
+Live football scores, goal alerts, line-ups, stats, score predictions and news.
 ```
 
 **Full description** (4000 max)
@@ -20,6 +20,7 @@ ScoreMate is your football mate for every match: fast live scores, instant goal 
 
 ⚽ LIVE SCORES
 • Live scores and match minute from hundreds of competitions worldwide
+• Club crests, recent form and head-to-head at a glance
 • Kick-off times, half-time and final results
 • Red cards and scorers on every match card
 • Filter by Live, Upcoming, Finished or the teams you follow
@@ -40,8 +41,13 @@ ScoreMate is your football mate for every match: fast live scores, instant goal 
 • Team pages with next match, recent results, fixtures, squad and trophies
 • Most valuable players across Europe
 
+🎯 PREDICT THE SCORE
+• Predict upcoming matches: exact score 3 points, right result 1 point
+• Climb from Rookie to Legend and keep your daily streak going
+• Just for fun: points have no cash value
+
 📰 FOOTBALL NEWS
-• The latest headlines, updated through the day
+• The latest headlines with big pictures, read inside the app
 
 ⭐ MADE FOR YOU
 • Follow your teams – their games always come first
@@ -54,7 +60,7 @@ ScoreMate is free and supported by ads.
 • Remove every ad with an optional subscription – monthly or yearly
 • Try the yearly plan free for 7 days; cancel any time in Google Play
 
-ScoreMate is an independent app and is not affiliated with, endorsed by or connected to any league, club or federation. All team and competition names belong to their respective owners.
+ScoreMate is an independent app and is not affiliated with, endorsed by or connected to any league, club or federation. All team and competition names and logos belong to their respective owners.
 ```
 
 **Graphics** (all in this folder)
@@ -62,13 +68,13 @@ ScoreMate is an independent app and is not affiliated with, endorsed by or conne
 |---|---|
 | App icon 512×512 | `icon-512.png` |
 | Feature graphic 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots (2–8) | `screenshot-1-live-scores.png` … `screenshot-8-news.png` (1080×1920, in order) |
+| Phone screenshots (2–8) | `screenshot-1-live-scores.png` … `screenshot-8-light-theme.png` (1080×1920, in order) |
 
-Screenshots use made-up clubs, players and headlines so they are safe to publish.
+Screenshots use made-up clubs, crests, players and headlines so they are safe to publish.
 
 **Release notes** (What's new)
 ```
-ScoreMate: goal alerts for your teams (even when the app is closed), full match centre with line-ups, stats and commentary, league tables, team pages, top players and football news. New: watch a short video to unlock a match's details or enjoy an ad-free hour, and ScoreMate Premium removes all ads with a 7-day free trial on yearly.
+New look: club crests, a stadium-style match header with team form, clearer menu and bigger line-up and head-to-head cards. New: predict the score of upcoming matches, earn points, climb the ranks and keep your daily streak. News now opens inside the app, and goal alerts are easier to turn on.
 ```
 
 ## Store settings

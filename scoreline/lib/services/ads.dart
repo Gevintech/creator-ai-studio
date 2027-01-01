@@ -363,6 +363,12 @@ class Ads {
 
   static void earnAdFreeTime() => _showRewarded(_grantAdFree);
 
+  /// Any other opt-in reward (e.g. double prediction points).
+  static void watchForReward(void Function() onReward) => _showRewarded(onReward);
+
+  /// Opening a news story counts like opening a match for the (capped) full-screen ad.
+  static void onArticleOpened() => onMatchOpened();
+
   static bool get bannersOn => enabled && !adFree && _started && settings.adsEnabled && settings.bannersEnabled;
 
   /// Called when Premium starts or ends.
@@ -372,9 +378,12 @@ class Ads {
   }
 }
 
-/// A 320x50 banner placed between list sections. Takes no space until an ad loads.
+/// A banner (320x50, or 300x250 when [BannerSlot.large]) placed between list sections. Takes no space until an ad loads.
 class BannerSlot extends StatefulWidget {
-  const BannerSlot({super.key});
+  const BannerSlot({super.key, this.large = false});
+
+  /// A 300x250 medium rectangle instead of a 320x50 banner (when the admin allows).
+  final bool large;
   @override
   State<BannerSlot> createState() => _BannerSlotState();
 }
@@ -389,7 +398,7 @@ class _BannerSlotState extends State<BannerSlot> {
     if (!Ads.bannersOn) return;
     _ad = BannerAd(
       adUnitId: Ads.settings.bannerUnit,
-      size: AdSize.banner,
+      size: widget.large && Ads.settings.bigAdsEnabled ? AdSize.mediumRectangle : AdSize.banner,
       request: const AdRequest(),
       listener: BannerAdListener(
         onAdLoaded: (_) => mounted ? setState(() => _loaded = true) : null,

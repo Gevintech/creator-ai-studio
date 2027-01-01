@@ -2,7 +2,7 @@ name: scoreline
 description: "ScoreMate - football live scores, alerts, tables and news."
 publish_to: "none"
 
-version: 3.2.1+2003
+version: 3.3.0+2004
 
 environment:
   sdk: ">=3.8.0 <4.0.0"
@@ -23,6 +23,7 @@ dependencies:
   flutter_local_notifications: ^19.4.0
   cached_network_image: ^3.4.1
   share_plus: ^11.0.0
+  webview_flutter: ^4.14.1
 
 dev_dependencies:
   flutter_test:

@@ -9,6 +9,7 @@ import '../config.dart';
 import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'alerts_prompt.dart';
 import 'following_screen.dart';
 import 'leagues_screen.dart';
 import 'match_screen.dart';
@@ -39,7 +40,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       _taps = s.openMatchRequests.listen((id) {
         if (mounted) openGameById(context, id);
       });
-      s.startPush();
+      s.startPush().then((_) {
+        if (mounted) maybeShowAlertsPrompt(context);
+      });
       s.startBilling();
     });
   }
@@ -140,10 +143,11 @@ class _Tabs extends StatelessWidget {
         bottomNavigationBar: SafeArea(
           minimum: const EdgeInsets.fromLTRB(16, 0, 16, 14),
           child: Container(
-            height: 66,
+            height: 70,
             decoration: BoxDecoration(
-              color: C.card2.withValues(alpha: 0.96),
-              borderRadius: BorderRadius.circular(24),
+              color: C.card2,
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(color: C.border.withValues(alpha: 0.7)),
               boxShadow: [BoxShadow(color: C.shadow, blurRadius: 30, offset: const Offset(0, 10))],
             ),
             child: Material(
@@ -155,14 +159,27 @@ class _Tabs extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                       onTap: () => s.setTab(i),
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        Icon(tabs[i].$1, size: 23, color: index == i ? C.accent : C.navIdle),
-                        const SizedBox(height: 3),
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 220),
+                          curve: Curves.easeOut,
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: index == i ? C.lime : Colors.transparent,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Icon(tabs[i].$1, size: 22, color: index == i ? C.onLime : C.navIdle),
+                        ),
+                        const SizedBox(height: 4),
                         Text(
                           tabs[i].$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.fade,
+                          softWrap: false,
                           style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: index == i ? FontWeight.w700 : FontWeight.w500,
-                            color: index == i ? C.accent : C.navIdle,
+                            fontSize: 11.5,
+                            fontWeight: index == i ? FontWeight.w800 : FontWeight.w600,
+                            color: index == i ? C.text : C.navIdle,
+                            letterSpacing: -0.1,
                           ),
                         ),
                       ]),

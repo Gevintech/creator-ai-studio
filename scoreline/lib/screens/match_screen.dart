@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../config.dart';
 import '../models.dart';
+import 'predictions_screen.dart';
 import 'premium_screen.dart';
 import '../services/ads.dart';
 import '../state.dart';
@@ -246,21 +247,32 @@ class _Hero extends StatelessWidget {
     final goals = detail?.events.where((e) => e.isGoal).toList() ?? const <MatchEvent>[];
     Widget team(String name, String id, Side side) {
       final following = s.followsTeam(id, name);
+      final form = side == Side.home ? (detail?.homeForm ?? '') : (detail?.awayForm ?? '');
       final scorers = goals.where((e) => e.side == side).map((e) => "${e.player.split(' ').last} ${e.minute}'").toList();
       return Expanded(
         child: Column(children: [
           InkWell(
             borderRadius: BorderRadius.circular(40),
             onTap: id.isEmpty ? null : () => openTeam(context, id, name),
-            child: Padding(padding: const EdgeInsets.all(4), child: TeamBadge(name: name, size: 62)),
+            child: Container(
+              width: 84,
+              height: 84,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(colors: [Colors.white.withValues(alpha: C.light ? 0.9 : 0.10), Colors.white.withValues(alpha: 0)]),
+              ),
+              child: TeamBadge(name: name, size: 66),
+            ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Text(name,
               textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, height: 1.2)),
-          const SizedBox(height: 8),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, height: 1.2, letterSpacing: -0.2)),
+          if (form.isNotEmpty) ...[const SizedBox(height: 7), FormDots(form: form)],
+          const SizedBox(height: 10),
           InkWell(
             borderRadius: BorderRadius.circular(20),
             onTap: () => toggleFollow(context, id, name),
@@ -301,11 +313,17 @@ class _Hero extends StatelessWidget {
     };
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 6, 16, 12),
-      padding: const EdgeInsets.fromLTRB(12, 20, 12, 18),
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(26),
         gradient: LinearGradient(colors: [C.heroA, C.heroB], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        border: Border.all(color: C.border.withValues(alpha: 0.5)),
+        boxShadow: [BoxShadow(color: C.shadow, blurRadius: 24, offset: const Offset(0, 10))],
       ),
+      child: CustomPaint(
+        painter: _FloodlightPainter(light: C.light),
+        child: Padding(
+      padding: const EdgeInsets.fromLTRB(12, 20, 12, 18),
       child: Column(children: [
         if (detail?.round.isNotEmpty ?? false)
           Padding(
@@ -358,8 +376,44 @@ class _Hero extends StatelessWidget {
           team(g.away, g.awayId, Side.away),
         ]),
       ]),
+        ),
+      ),
     );
   }
+}
+
+/// Stadium-night backdrop for the match header: two floodlight glows and sweeping lines.
+class _FloodlightPainter extends CustomPainter {
+  const _FloodlightPainter({required this.light});
+  final bool light;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final glow = light ? Colors.white : const Color(0xFFD9FF8A);
+    for (final c in [Offset(size.width * 0.12, -size.height * 0.15), Offset(size.width * 0.88, -size.height * 0.15)]) {
+      canvas.drawCircle(
+        c,
+        size.width * 0.55,
+        Paint()
+          ..shader = RadialGradient(colors: [glow.withValues(alpha: light ? 0.55 : 0.10), glow.withValues(alpha: 0)])
+              .createShader(Rect.fromCircle(center: c, radius: size.width * 0.55)),
+      );
+    }
+    final line = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2
+      ..color = (light ? Colors.black : Colors.white).withValues(alpha: light ? 0.035 : 0.045);
+    for (var i = 0; i < 9; i++) {
+      final y = size.height * (0.35 + i * 0.09);
+      final path = Path()
+        ..moveTo(size.width * 0.45, size.height + 10)
+        ..quadraticBezierTo(size.width * 0.8, y, size.width + 10, y - size.height * 0.25);
+      canvas.drawPath(path, line);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FloodlightPainter old) => old.light != light;
 }
 
 // ---------- Summary ----------
@@ -402,13 +456,14 @@ class _SummaryTab extends StatelessWidget {
     return ListView(padding: const EdgeInsets.only(top: 4, bottom: 40), children: [
       if (loading) const LoadingView(),
       if (error != null) ErrorRetry(error: error!, onRetry: onRetry),
+      PredictCard(game: g),
       if (timeline.isNotEmpty) SectionCard(title: 'Match events', child: Column(children: timeline)),
       if (d != null && timeline.isEmpty && g.state != GameState.pre)
         SectionCard(
           title: 'Match events',
           child: Text('No goals or cards yet.', style: TextStyle(color: C.muted)),
         ),
-      const BannerSlot(),
+      const BannerSlot(large: true),
       SectionCard(
         title: 'Match info',
         child: Column(children: [
@@ -816,8 +871,9 @@ class _H2HTab extends StatelessWidget {
     final d = detail;
     final g = d.game;
     final total = d.h2hHomeWins + d.h2hAwayWins + d.h2hDraws;
-    Widget count(String n, String label, Color color) => Expanded(
+    Widget count(String n, String label, Color color, {String? team}) => Expanded(
           child: Column(children: [
+            if (team != null) ...[TeamBadge(name: team, size: 34), const SizedBox(height: 6)] else const SizedBox(height: 40),
             Text(n, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: color)),
             Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: C.muted)),
           ]),
@@ -855,9 +911,9 @@ class _H2HTab extends StatelessWidget {
           title: 'Head to head',
           child: Column(children: [
             Row(children: [
-              count('${d.h2hHomeWins}', g.home, C.accent),
+              count('${d.h2hHomeWins}', '${g.home} wins', C.accent, team: g.home),
               count('${d.h2hDraws}', 'Draws', C.muted2),
-              count('${d.h2hAwayWins}', g.away, C.text),
+              count('${d.h2hAwayWins}', '${g.away} wins', C.text, team: g.away),
             ]),
             const SizedBox(height: 12),
             ClipRRect(

@@ -9,6 +9,7 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import 'match_screen.dart';
 import 'shell.dart';
+import 'predictions_screen.dart';
 
 enum MatchFilter { all, live, favorites, upcoming, finished }
 
@@ -84,6 +85,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
       if (settings.announcement.visible && s.dismissedAnnouncement != settings.announcement.id)
         _AnnouncementCard(a: settings.announcement, onClose: () => s.dismissAnnouncement(settings.announcement.id)),
       _chips(liveCount),
+      if (s.scores.games.any(s.canPredict) || s.predictions.isNotEmpty) const PredictionsBanner(),
       if (sc.delayed) _DelayedBanner(fetchedAt: sc.fetchedAt, failed: sc.lastFailed),
     ];
     if (sc.loading && !sc.lastFailed) {
@@ -108,7 +110,7 @@ class _MatchesScreenState extends State<MatchesScreen> {
         for (final g in entries[i].value) {
           items.add(_card(s, g));
         }
-        if (i == 0 || i % settings.bannerEveryGroups == 0) items.add(BannerSlot(key: ValueKey('ad-$i')));
+        if (i == 0 || i % settings.bannerEveryGroups == 0) items.add(BannerSlot(key: ValueKey('ad-$i'), large: i > 0 && i % (settings.bannerEveryGroups * 2) == 0));
       }
     }
     items.add(const SizedBox(height: navClearance));

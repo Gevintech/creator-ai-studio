@@ -52,7 +52,7 @@ const _dark = _Palette(
   heroB: Color(0xFF0F1A12),
   liveCard: Color(0xFF16202A),
   adBg: Color(0xFF0F141A),
-  navIdle: Color(0xFF6D7887),
+  navIdle: Color(0xFFAAB5C2),
   shadow: Color(0xAA000000),
 );
 
@@ -77,7 +77,7 @@ const _light = _Palette(
   heroB: Color(0xFFF1F9E4),
   liveCard: Color(0xFFF4FBE8),
   adBg: Color(0xFFF7F9FA),
-  navIdle: Color(0xFF7D8894),
+  navIdle: Color(0xFF47535F),
   shadow: Color(0x22000000),
 );
 

@@ -31,7 +31,9 @@ class ContentSection extends StatelessWidget {
       Group('Tabs and features', [
         Toggle('News tab', cfg.newsEnabled, (v) => s.set('newsEnabled', v), sub: 'Football headlines from the main API'),
         Toggle('Top players', cfg.playersEnabled, (v) => s.set('playersEnabled', v), sub: 'Most valuable players on the Leagues tab'),
-      ]),
+        Toggle('Team logos', cfg.teamLogos, (v) => s.set('teamLogos', v), sub: 'Club crests from TheSportsDB, matched by team name'),
+        DraftField('TheSportsDB API key', '${s.draft['logoApiKey'] ?? '123'}', (v) => s.set('logoApiKey', v.trim()), mono: true, hint: '123 (free)'),
+      ], note: 'The free key 123 allows about 30 look-ups a minute per phone; each phone remembers the crests it found, so lists fill in within a few minutes the first time. TheSportsDB asks commercial apps to use a paid key.'),
     ]);
   }
 }
@@ -196,6 +198,7 @@ class AdsSection extends StatelessWidget {
       Group('Switches', [
         Toggle('All ads', on, (v) => s.set('adsEnabled', v), sub: 'Master switch. Off hides every ad.'),
         Toggle('Banners', cfg.bannersEnabled, on ? (v) => s.set('bannersEnabled', v) : null, sub: 'Between match groups and on match pages'),
+        Toggle('Large ads (300x250)', cfg.bigAdsEnabled, on ? (v) => s.set('bigAdsEnabled', v) : null, sub: 'In match summary, news and articles; earn more than small banners'),
         Toggle('Full-screen ads', cfg.interstitialEnabled, on ? (v) => s.set('interstitialEnabled', v) : null, sub: 'Shown when opening a match'),
         Toggle('Rewarded videos', cfg.rewardedEnabled, on ? (v) => s.set('rewardedEnabled', v) : null,
             sub: 'Users watch a video to unlock a match\'s line-ups, stats, commentary and H2H (24 h), or for an ad-free time'),
