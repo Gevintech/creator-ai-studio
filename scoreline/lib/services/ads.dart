@@ -240,6 +240,7 @@ class Ads {
   static bool get _canShowFullScreen => enabled && _started && !adFree && settings.adsEnabled && !_fullScreenShowing;
 
   static bool _nextOpenRewarded = true;
+  static bool _openAdDue = false;
 
   /// Called when a match (or a news story) is opened: every [RemoteSettings.interstitialEvery]th
   /// open, at least [RemoteSettings.interstitialGapMinutes] after the last full-screen ad, shows
@@ -248,11 +249,15 @@ class Ads {
   static Future<void> onMatchOpened({BuildContext? context, String? matchId}) async {
     if (!_canShowFullScreen || !settings.interstitialEnabled) return;
     _opens++;
-    if (_opens % settings.interstitialEvery != 0) return;
+    // The first match opened, then every Nth after it (1st, 3rd, 5th... with N = 2).
+    // A due ad that couldn't show (none loaded yet, too soon) shows on the next open instead.
+    if (_opens == 1 || (_opens - 1) % settings.interstitialEvery == 0) _openAdDue = true;
+    if (!_openAdDue) return;
     if (DateTime.now().difference(_lastFullScreen) < Duration(minutes: settings.interstitialGapMinutes)) return;
     final id = matchId;
     if (_nextOpenRewarded && context != null && id != null && !isUnlocked(id) && _rewardedInterstitialReady) {
       _nextOpenRewarded = false;
+      _openAdDue = false;
       final go = await rewardIntro(context, 'Unlock this match', 'Line-ups, stats, commentary and H2H for this match for 24 hours.');
       if (go) _showRewardedInterstitialAd(() => _unlock(id));
       return;
@@ -260,6 +265,7 @@ class Ads {
     final ad = _interstitial;
     if (ad == null) return;
     _nextOpenRewarded = true;
+    _openAdDue = false;
     _interstitial = null;
     ad.fullScreenContentCallback = _callback<InterstitialAd>(_loadInterstitial);
     _safeShow(ad.show);

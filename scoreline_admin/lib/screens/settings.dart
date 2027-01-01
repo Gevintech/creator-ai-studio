@@ -209,7 +209,7 @@ class AdsSection extends StatelessWidget {
             sub: 'Shows "Remove ads" in More. Subscribers keep Premium either way.'),
       ], note: 'Subscription scoremate_premium: monthly, and yearly with a 7-day free trial. Prices are set in Play Console → Monetize → Subscriptions.'),
       Group('Frequency', [
-        NumberStepper('Full-screen ad every', cfg.interstitialEvery, 2, 50, (v) => s.set('interstitialEvery', v), unit: '', sub: 'matches opened'),
+        NumberStepper('Full-screen ad every', cfg.interstitialEvery, 2, 50, (v) => s.set('interstitialEvery', v), unit: '', sub: 'matches opened, after one on the 1st match'),
         NumberStepper('At least', cfg.interstitialGapMinutes, 1, 120, (v) => s.set('interstitialGapMinutes', v), unit: ' min', sub: 'between full-screen ads'),
         Toggle('Rewarded ads while navigating', cfg.navAdsEnabled, on ? (v) => s.set('navAdsEnabled', v) : null, sub: 'Footer tabs: a rewarded interstitial now and then, after a 5 s intro with Skip'),
         NumberStepper('Navigation ad every', cfg.navAdEvery, 2, 30, (v) => s.set('navAdEvery', v), unit: '', sub: 'footer tab changes'),
