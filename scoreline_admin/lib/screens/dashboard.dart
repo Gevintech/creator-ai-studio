@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../admin_state.dart';
 import '../theme.dart';
+
 import 'widgets.dart';
+
+/// The notifier's safe self-check page (says which setup step fails; shows no key).
+const notifierCheckUrl = 'https://scoremate-notifier.gevintechsolutions.workers.dev/check';
 
 /// Overview: both feeds, the notifier, what phones see now, and shortcuts.
 class DashboardSection extends StatelessWidget {
@@ -125,10 +130,16 @@ class DashboardSection extends StatelessWidget {
             onTap: () => open(2),
           ),
           if (n == null)
-            const ListTile(
-              leading: Icon(Icons.info_outline_rounded, color: C.amber),
-              title: Text('Deploy the notifier to send alerts'),
-              subtitle: Text('See workers/scoremate-notifier/README.md in the repository.', style: TextStyle(color: C.muted, fontSize: 12)),
+            ListTile(
+              leading: const Icon(Icons.health_and_safety_rounded, color: C.amber),
+              title: const Text('Find out why: open the notifier check'),
+              subtitle: const SelectableText(notifierCheckUrl, style: TextStyle(color: C.muted, fontSize: 12)),
+              trailing: const Icon(Icons.copy_rounded, size: 20),
+              onTap: () {
+                Clipboard.setData(const ClipboardData(text: notifierCheckUrl));
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Link copied: paste it in Chrome to see which setup step fails')));
+              },
             ),
         ]),
         Group('Settings', [

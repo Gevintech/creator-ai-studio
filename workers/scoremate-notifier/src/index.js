@@ -18,9 +18,77 @@ const int = (v, d) => {
 const dayKey = (t) => new Date(t).toISOString().slice(0, 10).replace(/-/g, '');
 const list = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []);
 
+/** Reads the service account secret, forgiving common paste mistakes. Throws a plain-words error. */
+export function readServiceAccount(raw) {
+  let text = String(raw || '').trim();
+  if (!text) throw new Error('The FIREBASE_SERVICE_ACCOUNT secret is empty or missing');
+  // Pasted wrapped in quotes, or as an escaped JSON string.
+  if (text.startsWith('"') && text.endsWith('"')) {
+    try {
+      text = JSON.parse(text);
+    } catch {
+      text = text.slice(1, -1);
+    }
+  }
+  let sa;
+  try {
+    sa = JSON.parse(text);
+  } catch {
+    throw new Error('The FIREBASE_SERVICE_ACCOUNT secret is not the whole JSON key file: paste everything from { to }');
+  }
+  if (!sa || typeof sa !== 'object' || !sa.client_email || !sa.private_key) {
+    throw new Error('The FIREBASE_SERVICE_ACCOUNT secret has no client_email or private_key: use the key file from Firebase > Project settings > Service accounts');
+  }
+  // A key whose line breaks were pasted as the two characters \ and n.
+  if (!sa.private_key.includes('\n') && sa.private_key.includes('\\n')) sa.private_key = sa.private_key.replace(/\\n/g, '\n');
+  return sa;
+}
+
+/**
+ * Safe self-check for the admin (GET /check): says which step fails, in plain words.
+ * Returns no part of the key; only the project id, which is public anyway.
+ */
+export async function check(env, fetchImpl = fetch) {
+  const out = { service: 'scoremate-notifier', key: '', project: '', google: '', database: '', lastRun: null, lastError: '', ok: false };
+  let sa;
+  try {
+    sa = readServiceAccount(env.FIREBASE_SERVICE_ACCOUNT);
+    out.key = 'OK: key file found';
+    out.project = sa.project_id || '';
+    if (env.FIREBASE_PROJECT_ID && sa.project_id && sa.project_id !== env.FIREBASE_PROJECT_ID) {
+      out.key = `Wrong project: this key is for "${sa.project_id}", ScoreMate uses "${env.FIREBASE_PROJECT_ID}"`;
+      return out;
+    }
+  } catch (e) {
+    out.key = String(e.message || e);
+    return out;
+  }
+  let token;
+  try {
+    token = await accessToken(sa, fetchImpl);
+    out.google = 'OK: Google accepted the key';
+  } catch (e) {
+    const m = String(e.message || e);
+    out.google = /invalid_grant|JWT Signature|account not found/i.test(m)
+      ? 'Google refused the key (it was deleted or replaced). Make a new key in Firebase and save it in Cloudflare AND in GitHub secrets. Details: ' + m
+      : 'Google sign-in failed: ' + m;
+    return out;
+  }
+  try {
+    const db = new Rtdb(env.RTDB_URL, token, fetchImpl);
+    const st = await db.get('notifier/status');
+    out.database = 'OK: Firebase database reachable';
+    out.lastRun = st && st.lastRun ? new Date(st.lastRun).toISOString() : null;
+    out.lastError = (st && st.error) || '';
+    out.ok = true;
+  } catch (e) {
+    out.database = 'Database failed: ' + String(e.message || e);
+  }
+  return out;
+}
+
 export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
-  const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT || '{}');
-  if (!sa.client_email || !sa.private_key) throw new Error('FIREBASE_SERVICE_ACCOUNT secret is missing');
+  const sa = readServiceAccount(env.FIREBASE_SERVICE_ACCOUNT);
   const projectId = env.FIREBASE_PROJECT_ID || sa.project_id;
   const token = await accessToken(sa, fetchImpl);
   const db = new Rtdb(env.RTDB_URL, token, fetchImpl);
@@ -169,7 +237,7 @@ async function runAll(env) {
     } catch (e) {
       console.error('notifier run failed', e);
       try {
-        const sa = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT || '{}');
+        const sa = readServiceAccount(env.FIREBASE_SERVICE_ACCOUNT);
         const db = new Rtdb(env.RTDB_URL, await accessToken(sa));
         await db.patch('notifier', { status: { lastRun: started, ok: false, error: String(e.message || e).slice(0, 300) } });
       } catch {
@@ -187,9 +255,20 @@ export default {
   async scheduled(_event, env, ctx) {
     ctx.waitUntil(runAll(env));
   },
-  // Health check only; nothing private is returned.
-  async fetch() {
-    return new Response(JSON.stringify({ service: 'scoremate-notifier', ok: true }), {
+  // Health check; /check says which setup step fails. Nothing private is returned.
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/check') {
+      const r = await check(env);
+      const row = (k, v) => `<p><b>${k}</b><br>${String(v ?? '').replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c])}</p>`;
+      const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScoreMate notifier check</title>
+<body style="font-family:sans-serif;background:#0a0e13;color:#e9eef3;padding:18px;line-height:1.4">
+<h2 style="color:${r.ok ? '#c6ff3d' : '#ffb020'}">${r.ok ? 'Notifier is set up' : 'Notifier needs a fix'}</h2>
+${row('1. Key', r.key)}${r.project ? row('Project', r.project) : ''}${r.google ? row('2. Google', r.google) : ''}${r.database ? row('3. Database', r.database) : ''}
+${r.ok ? row('Last run', r.lastRun || 'not yet (runs every minute)') + (r.lastError ? row('Last error', r.lastError) : '') : ''}</body>`;
+      return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
+    }
+    return new Response(JSON.stringify({ service: 'scoremate-notifier', ok: true, check: '/check' }), {
       headers: { 'content-type': 'application/json' },
     });
   },

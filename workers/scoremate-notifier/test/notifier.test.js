@@ -210,3 +210,40 @@ test('alerts switched off by the admin: only admin pushes are sent', async () =>
   assert.equal(apiCalls, 0);
   assert.equal(status.sent, 0);
 });
+
+test('service account secret: forgiving parse, plain errors', async () => {
+  const { readServiceAccount } = await import('../src/index.js');
+  assert.throws(() => readServiceAccount(''), /empty or missing/);
+  assert.throws(() => readServiceAccount('{"type": "service_account"'), /whole JSON key file/);
+  assert.throws(() => readServiceAccount('{"a":1}'), /no client_email/);
+  const good = { client_email: 'x@y.iam.gserviceaccount.com', private_key: '-----BEGIN PRIVATE KEY-----\nAAA\n-----END PRIVATE KEY-----\n' };
+  assert.equal(readServiceAccount(JSON.stringify(good)).client_email, good.client_email);
+  // Wrapped as a quoted JSON string.
+  assert.equal(readServiceAccount(JSON.stringify(JSON.stringify(good))).client_email, good.client_email);
+  // Line breaks pasted as backslash-n characters.
+  const flat = readServiceAccount(JSON.stringify({ ...good, private_key: good.private_key.replace(/\n/g, '\\n') }));
+  assert.ok(flat.private_key.includes('\n') && !flat.private_key.includes('\\n'));
+});
+
+test('check page names the failing step without showing the key', async () => {
+  const { check } = await import('../src/index.js');
+  const { sa } = await testAccount();
+  resetTokenCache();
+  const refused = async () => new Response('{"error":"invalid_grant","error_description":"Invalid JWT Signature."}', { status: 400 });
+  const env = { FIREBASE_SERVICE_ACCOUNT: JSON.stringify(sa), RTDB_URL: 'https://db.example', FIREBASE_PROJECT_ID: 'demo' };
+  const r1 = await check(env, refused);
+  assert.equal(r1.ok, false);
+  assert.match(r1.google, /refused the key/);
+  assert.ok(!JSON.stringify(r1).includes('PRIVATE KEY'));
+  const wrong = await check({ ...env, FIREBASE_PROJECT_ID: 'other' }, refused);
+  assert.match(wrong.key, /Wrong project/);
+  resetTokenCache();
+  const okFetch = async (url) =>
+    String(url).includes('token')
+      ? new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }))
+      : new Response(JSON.stringify({ lastRun: 1767182400000, error: '' }));
+  const r2 = await check(env, okFetch);
+  assert.equal(r2.ok, true);
+  assert.match(r2.database, /OK/);
+  resetTokenCache();
+});

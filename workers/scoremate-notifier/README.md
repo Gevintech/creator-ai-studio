@@ -53,3 +53,12 @@ check time, and Match alerts → "Sent today" lists what was sent.
 ## Tests
 
 `npm test` (Node 20+). No network needed.
+
+## Is it working?
+
+Open https://scoremate-notifier.gevintechsolutions.workers.dev/check in a browser. It says
+which step fails (key, Google, database) in plain words and never shows the key.
+
+If the GitHub secret `FIREBASE_SERVICE_ACCOUNT` is set, every deploy copies it over the key
+saved in Cloudflare. Keep the current key in GitHub secrets (or delete that secret and keep it
+only in Cloudflare), never an old one.
