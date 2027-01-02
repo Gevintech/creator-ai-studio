@@ -56,12 +56,37 @@ export function snapshot(body) {
   return out;
 }
 
-const scoreLine = (m) => `${m.home} ${m.h}-${m.a} ${m.away}`;
-const minute = (m) => (phase(m.status) === 'live' && /^\d/.test(m.status) ? ` · ${m.status}'` : '');
+const scoreLine = (m) => `${m.home} ${m.h} – ${m.a} ${m.away}`;
+const minuteLabel = (m) => (phase(m.status) === 'live' && /^\d/.test(m.status) ? `${m.status}'` : '');
+const inMinute = (m) => (minuteLabel(m) ? ` (${minuteLabel(m)})` : '');
+const leagueName = (m) => str(m.league).split(' · ').pop() || '';
+
+/** "Brighton wins" / "Brighton leads" / "All square" under half-time and full-time titles. */
+function result(m, verb) {
+  if (m.h === m.a) return verb === 'wins' ? 'It ends level' : 'All square at the break';
+  return `${m.h > m.a ? m.home : m.away} ${verb}`;
+}
 
 /** An alert: kind is one of goal, red, start, ht, ft (the app's alert topics). */
 function alert(kind, m, title, body, extra = {}) {
-  return { kind, matchId: m.id, homeId: m.homeId, awayId: m.awayId, leagueKey: m.key || '', title, body, ...extra };
+  return {
+    kind,
+    matchId: m.id,
+    homeId: m.homeId,
+    awayId: m.awayId,
+    leagueKey: m.key || '',
+    title,
+    body,
+    league: leagueName(m),
+    card: { home: m.home, away: m.away, h: m.h, a: m.a, label: kind === 'ht' ? 'HT' : kind === 'ft' ? 'FT' : minuteLabel(m) },
+    ...extra,
+  };
+}
+
+/** The text under the title: score line, then scorer or player and the competition. */
+export function alertBody(a) {
+  const second = [a.who, a.league].filter(Boolean).join(' · ');
+  return [a.body, second].filter(Boolean).join('\n');
 }
 
 /**
@@ -86,7 +111,7 @@ export function diff(prev, next) {
     if (!o) {
       // New in the live list: a kick-off if it is in the first minutes.
       if (p === 'live' && minuteOf(m.status) <= 5) {
-        alerts.push(alert('start', m, `▶️ Kick-off: ${m.home} v ${m.away}`, m.league || 'The match has started'));
+        alerts.push(alert('start', m, `▶️ Kick-off: ${m.home} v ${m.away}`, 'The match has started'));
       }
       continue;
     }
@@ -99,12 +124,12 @@ export function diff(prev, next) {
     if (homeGoals > 0 || awayGoals > 0) {
       const team = homeGoals > 0 && awayGoals <= 0 ? m.home : awayGoals > 0 && homeGoals <= 0 ? m.away : '';
       alerts.push(
-        alert('goal', m, `⚽ GOAL${team ? ` – ${team}` : 'S'}!`, `${scoreLine(m)}${minute(m)}`, {
+        alert('goal', m, `⚽ GOAL${team ? `! ${team}` : 'S!'}${inMinute(m)}`, scoreLine(m), {
           scorerSide: team === m.home ? 'localteam' : team === m.away ? 'visitorteam' : '',
         }),
       );
     } else if (homeGoals < 0 || awayGoals < 0) {
-      alerts.push(alert('goal', m, '❌ Goal disallowed', `${scoreLine(m)}${minute(m)}`));
+      alerts.push(alert('goal', m, `❌ Goal disallowed${inMinute(m)}`, scoreLine(m)));
     }
 
     // Red cards.
@@ -112,16 +137,16 @@ export function diff(prev, next) {
       [m.hr, o.hr, m.home, 'localteam'],
       [m.ar, o.ar, m.away, 'visitorteam'],
     ]) {
-      if (now > before) alerts.push(alert('red', m, `🟥 Red card – ${team}`, `${scoreLine(m)}${minute(m)}`, { cardSide: side }));
+      if (now > before) alerts.push(alert('red', m, `🟥 Red card! ${team}${inMinute(m)}`, scoreLine(m), { cardSide: side }));
     }
 
     // Kick-off for games we saw before they started.
     if (op === 'pre' && p === 'live') {
-      alerts.push(alert('start', m, `▶️ Kick-off: ${m.home} v ${m.away}`, m.league || 'The match has started'));
+      alerts.push(alert('start', m, `▶️ Kick-off: ${m.home} v ${m.away}`, 'The match has started'));
     }
     // Half-time and full-time.
-    if (p === 'ht' && op !== 'ht') alerts.push(alert('ht', m, '⏸ Half-time', scoreLine(m)));
-    if (p === 'ft') alerts.push(alert('ft', m, `🏁 Full-time${m.status.toUpperCase() !== 'FT' ? ` (${m.status})` : ''}`, scoreLine(m)));
+    if (p === 'ht' && op !== 'ht') alerts.push(alert('ht', m, `⏸ Half-time: ${m.home} ${m.h} – ${m.a} ${m.away}`, result(m, 'leads')));
+    if (p === 'ft') alerts.push(alert('ft', m, `🏁 Full-time${m.status.toUpperCase() !== 'FT' ? ` (${m.status})` : ''}: ${m.home} ${m.h} – ${m.a} ${m.away}`, result(m, 'wins')));
   }
 
   // Matches that left the live list: confirm they finished after two misses.
@@ -147,7 +172,7 @@ export function finalAlert(o, detail) {
   if (phase(s) !== 'ft') return null;
   const score = /(\d+)\s*-\s*(\d+)/.exec(str(detail.scoretime));
   const m = { ...o, status: s, h: score ? int(score[1]) : o.h, a: score ? int(score[2]) : o.a };
-  return alert('ft', m, `🏁 Full-time${s.toUpperCase() !== 'FT' ? ` (${s})` : ''}`, scoreLine(m));
+  return alert('ft', m, `🏁 Full-time${s.toUpperCase() !== 'FT' ? ` (${s})` : ''}: ${m.home} ${m.h} – ${m.a} ${m.away}`, result(m, 'wins'));
 }
 
 /** "Saka 67'" for the latest goal or red card from /match/{id} events. */

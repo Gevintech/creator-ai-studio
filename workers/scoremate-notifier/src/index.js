@@ -6,7 +6,8 @@
 // Phones receive alerts even when ScoreMate is closed: Android shows FCM
 // notification messages itself.
 
-import { diff, digest, finalAlert, lastEventText, snapshot, topicsFor, adminTopic, DEFAULT_BIG_LEAGUES } from './diff.js';
+import { cardResponse, cardUrl } from './card.js';
+import { alertBody, diff, digest, finalAlert, lastEventText, snapshot, topicsFor, adminTopic, DEFAULT_BIG_LEAGUES } from './diff.js';
 import { buildMessage, send } from './fcm.js';
 import { accessToken } from './google.js';
 import { Rtdb } from './rtdb.js';
@@ -24,6 +25,8 @@ const list = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.
  * same account through its workers.dev address (error 1042), so when the API Worker is
  * bound as a service (wrangler.toml [[services]] binding = "API") that binding is used.
  */
+const SELF_URL = 'https://scoremate-notifier.gevintechsolutions.workers.dev';
+
 export function apiFetch(env, url, init, fetchImpl = fetch) {
   const base = String(env.API_URL || '').replace(/\/$/, '');
   if (env.API && typeof env.API.fetch === 'function' && base && String(url).startsWith(base)) {
@@ -277,7 +280,7 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
           lookups++;
           const d = await detail(a.matchId);
           const who = a.kind === 'goal' ? lastEventText(d, ['goal', 'penalty', 'owngoal'], a.scorerSide) : lastEventText(d, ['redcard', 'yellowred'], a.cardSide);
-          if (who) a.body = `${a.body.replace(/ · \d+(\+\d+)?'$/, '')} · ${who}`;
+          if (who) a.who = who;
         }
       }
       status.alerts = alerts.length;
@@ -286,17 +289,30 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
       const sendNow = queue.slice(0, maxSends);
       next.queue = queue.slice(maxSends);
       status.queued = next.queue.length;
+      // Club crests for the scoreboard picture (saved by the fixtures step).
+      let logos = null;
+      if (sendNow.length && cfg.alertPictures !== false) {
+        try {
+          logos = await db.get('public/logos');
+        } catch {
+          logos = null;
+        }
+      }
+      const self = (env.SELF_URL || SELF_URL).replace(/\/$/, '');
       for (const a of sendNow) {
         const topics = topicsFor(a, featured, big);
+        const body = alertBody(a);
+        const image = logos && a.card ? cardUrl(self, a.card, logos, a.card.label) : '';
         const payload = buildMessage({
           topics,
           title: a.title,
-          body: a.body,
+          body,
+          image: image || undefined,
           data: { kind: a.kind, matchId: a.matchId },
           tag: `match_${a.matchId}`,
           ttlSeconds: a.kind === 'ft' ? 3600 : 600,
         });
-        await doSend(payload, { kind: a.kind, matchId: a.matchId, title: a.title, body: a.body, to: topics.join(' | ').slice(0, 300) });
+        await doSend(payload, { kind: a.kind, matchId: a.matchId, title: a.title, body, ...(image ? { image } : {}), to: topics.join(' | ').slice(0, 300) });
       }
       // Once a day at the admin's hour: today's big-league games that haven't started.
       next.digestDay = state && state.digestDay;
@@ -478,6 +494,16 @@ export default {
   // Health check; /check says which setup step fails. Nothing private is returned.
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/card.png') {
+      // Scoreboard picture for notifications, drawn once and kept at the edge for a day.
+      const cache = typeof caches !== 'undefined' ? caches.default : null;
+      const cacheKey = new Request(url.toString());
+      const hit = cache && (await cache.match(cacheKey));
+      if (hit) return hit;
+      const res = await cardResponse(url);
+      if (cache && res.ok) await cache.put(cacheKey, res.clone());
+      return res;
+    }
     if (url.pathname === '/fixtures') {
       // Cached at Cloudflare's edge for 10 minutes: phones share one copy.
       const cache = typeof caches !== 'undefined' ? caches.default : null;

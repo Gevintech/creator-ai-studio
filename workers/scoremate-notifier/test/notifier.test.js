@@ -42,16 +42,17 @@ test('goal, disallowed goal, red card, half-time and full-time', () => {
   let r = step(s, match('1', '23', 1, 0));
   assert.equal(r.alerts.length, 1);
   assert.equal(r.alerts[0].kind, 'goal');
-  assert.equal(r.alerts[0].title, '⚽ GOAL – Arsenal!');
-  assert.equal(r.alerts[0].body, "Arsenal 1-0 Chelsea · 23'");
+  assert.equal(r.alerts[0].title, "⚽ GOAL! Arsenal (23')");
+  assert.equal(r.alerts[0].body, 'Arsenal 1 – 0 Chelsea');
+  assert.deepEqual(r.alerts[0].card, { home: 'Arsenal', away: 'Chelsea', h: 1, a: 0, label: "23'" });
   assert.equal(r.alerts[0].scorerSide, 'localteam');
 
   r = step(r.state, match('1', '25', 0, 0));
-  assert.equal(r.alerts[0].title, '❌ Goal disallowed');
+  assert.equal(r.alerts[0].title, "❌ Goal disallowed (25')");
 
   r = step(r.state, match('1', '40', 0, 0, { visitorteamrc: '1' }));
   assert.equal(r.alerts[0].kind, 'red');
-  assert.equal(r.alerts[0].title, '🟥 Red card – Chelsea');
+  assert.equal(r.alerts[0].title, "🟥 Red card! Chelsea (40')");
 
   r = step(r.state, match('1', 'HT', 0, 0, { visitorteamrc: '1' }));
   assert.deepEqual(r.alerts.map((a) => a.kind), ['ht']);
@@ -60,7 +61,9 @@ test('goal, disallowed goal, red card, half-time and full-time', () => {
 
   r = step(r.state, match('1', 'FT', 0, 0, { visitorteamrc: '1' }));
   assert.deepEqual(r.alerts.map((a) => a.kind), ['ft']);
-  assert.equal(r.alerts[0].body, 'Arsenal 0-0 Chelsea');
+  assert.equal(r.alerts[0].title, '🏁 Full-time: Arsenal 0 – 0 Chelsea');
+  assert.equal(r.alerts[0].body, 'It ends level');
+  assert.equal(r.alerts[0].card.label, 'FT');
   r = step(r.state, match('1', 'FT', 0, 0, { visitorteamrc: '1' }));
   assert.deepEqual(r.alerts, [], 'full-time is sent once');
 });
@@ -82,7 +85,8 @@ test('a match leaving the live list is confirmed finished after two misses', () 
   assert.deepEqual(r.needFinalCheck, ['1']);
   const fa = finalAlert(r.state.matches['1'], { status: 'FT', scoretime: '2 - 1' });
   assert.equal(fa.kind, 'ft');
-  assert.equal(fa.body, 'Arsenal 2-1 Chelsea');
+  assert.equal(fa.title, '🏁 Full-time: Arsenal 2 – 1 Chelsea');
+  assert.equal(fa.body, 'Arsenal wins');
   assert.equal(finalAlert(r.state.matches['1'], { status: '90' }), null);
   for (let i = 0; i < 10; i++) r = step(r.state);
   assert.equal(r.state.matches['1'], undefined, 'given up after 10 misses');
@@ -141,6 +145,7 @@ test('a full run: admin push, match alerts with scorer, status and log', async (
   const db = {
     config: { featured: ['1'] },
     'notifier/state': { matches: snapshot(live(match('1', '22', 0, 0))), missing: {} },
+    'public/logos': { arsenal: 'https://r2.thesportsdb.com/images/media/team/badge/ars123.png' },
     'push/outbox': { p1: { status: 'pending', title: 'Derby tonight', body: 'Kick-off 8pm', target: 'all' }, p2: { status: 'pending', title: 'Later', target: 'all', sendAt: Date.now() + 3600e3 } },
   };
   const sent = [];
@@ -181,8 +186,9 @@ test('a full run: admin push, match alerts with scorer, status and log', async (
   assert.equal(sent[0].topic, 'all');
   assert.equal(sent[0].notification.title, 'Derby tonight');
   const goal = sent[1];
-  assert.equal(goal.notification.title, '⚽ GOAL – Arsenal!');
-  assert.equal(goal.notification.body, "Arsenal 1-0 Chelsea · B. Saka 23'");
+  assert.equal(goal.notification.title, "⚽ GOAL! Arsenal (23')");
+  assert.equal(goal.notification.body, "Arsenal 1 – 0 Chelsea\nB. Saka 23' · Premier League");
+  assert.equal(goal.notification.image, "https://scoremate-notifier.gevintechsolutions.workers.dev/card.png?h=ars123.png&a=&s=1-0&l=23%27");
   assert.match(goal.condition, /'featured_goal' in topics/);
   assert.equal(goal.data.matchId, '1');
   assert.deepEqual(patches[0], ['', { 'push/outbox/p1/status': 'sending' }], 'claimed before sending');
@@ -377,4 +383,41 @@ test('news push: newest unsent headline from the last day, bigger picture', asyn
   assert.equal(p.image, 'https://ichef.bbci.co.uk/ace/standard/976/x.jpg');
   assert.equal(pickNews(body, ['https://bbc.co.uk/b'], now).title, 'Earlier');
   assert.equal(pickNews(body, ['https://bbc.co.uk/b', 'https://bbc.co.uk/c'], now), null);
+});
+
+test('scoreboard picture: crest lookup by short names, a valid PNG, bad input refused', async () => {
+  const { crestFor, cardUrl, cardResponse, decodePng } = await import('../src/card.js');
+  const logos = {
+    brightonandhovealbion: 'https://r2.thesportsdb.com/images/media/team/badge/bri111.png',
+    manchesterunited: 'https://r2.thesportsdb.com/images/media/team/badge/mun222.png',
+    manchestercity: 'https://r2.thesportsdb.com/images/media/team/badge/mci333.png',
+  };
+  assert.match(crestFor('Brighton', logos), /bri111/);
+  assert.match(crestFor('Manchester Utd', logos), /mun222/);
+  assert.match(crestFor('Man City', logos), /mci333/);
+  assert.equal(crestFor('Manchester', logos), '', 'ambiguous prefix gives nothing');
+  assert.equal(crestFor('Brighton U21', logos), '', 'youth sides get no senior crest');
+  assert.equal(cardUrl('https://w', { home: 'X', away: 'Y', h: 0, a: 0 }, logos), '');
+  assert.equal(cardUrl('https://w', { home: 'Brighton', away: 'Man Utd', h: 2, a: 1 }, logos, 'FT'), 'https://w/card.png?h=bri111.png&a=mun222.png&s=2-1&l=FT');
+
+  // A 2x2 RGBA crest served for both sides.
+  const { encodePng } = await import('../src/card.js');
+  const tiny = await encodePng(2, 2, new Uint8Array([255, 0, 0, 0, 255, 0, 0, 0, 255, 255, 255, 255]));
+  const decoded = await decodePng(tiny);
+  assert.deepEqual([decoded.w, decoded.h, ...decoded.data.slice(0, 4)], [2, 2, 255, 0, 0, 255]);
+  let fetched = 0;
+  const fetchImpl = async (u) => {
+    assert.match(String(u), /^https:\/\/r2\.thesportsdb\.com\/images\/media\/team\/badge\/(bri111|mun222)\.png\/small$/);
+    fetched++;
+    return new Response(tiny);
+  };
+  const res = await cardResponse(new URL("https://w/card.png?h=bri111.png&a=mun222.png&s=2-1&l=67'"), fetchImpl);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/png');
+  const png = await decodePng(await res.arrayBuffer());
+  assert.equal(png.w, 576);
+  assert.equal(fetched, 2);
+  for (const bad of ['h=../x.png&s=1-0', 'h=a.png&s=100-0', 'h=abcd.png&s=1-0&l=<b>', 'h=https://evil.png&s=1-0']) {
+    assert.equal((await cardResponse(new URL(`https://w/card.png?${bad}`), fetchImpl)).status, 400, bad);
+  }
 });

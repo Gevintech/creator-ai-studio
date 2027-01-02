@@ -82,7 +82,7 @@ Screenshots use made-up clubs, crests, players and headlines so they are safe to
 
 **Release notes** (What's new)
 ```
-New: upcoming fixtures with exact kick-off times for the big leagues - pick a day at the top of Matches. League pages now have an overview, fixtures, results, season stats and star players. Club and league crests load much faster. Big-league goal alerts for everyone.
+New: goal alerts with club crests and the live score. Upcoming fixtures with exact kick-off times - pick a day at the top of Matches. League pages now have an overview, fixtures, results, season stats and star players. Big-league goals and the latest news come to everyone, and crests load much faster.
 ```
 
 ## Store settings

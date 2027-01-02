@@ -5,6 +5,7 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:http/http.dart' as http;
 
 import '../firebase_options.dart';
 import 'push.dart';
@@ -71,6 +72,19 @@ class FirebasePush implements PushService {
   Future<void> _showForeground(RemoteMessage m) async {
     final n = m.notification;
     if (n == null) return;
+    final body = n.body ?? '';
+    // The scoreboard picture (crests and score) the notifier attaches, as Android shows it when the app is closed.
+    StyleInformation style = BigTextStyleInformation(body);
+    final image = n.android?.imageUrl ?? '';
+    if (image.startsWith('https://')) {
+      try {
+        final r = await http.get(Uri.parse(image)).timeout(const Duration(seconds: 6));
+        if (r.statusCode == 200 && r.bodyBytes.isNotEmpty) {
+          final pic = ByteArrayAndroidBitmap(r.bodyBytes);
+          style = BigPictureStyleInformation(pic, largeIcon: pic, contentTitle: n.title, summaryText: body, hideExpandedLargeIcon: true);
+        }
+      } catch (_) {}
+    }
     await _local.show(
       m.messageId.hashCode,
       n.title,
@@ -84,7 +98,7 @@ class FirebasePush implements PushService {
           importance: Importance.high,
           priority: Priority.high,
           color: const Color(0xFFC6FF3D),
-          styleInformation: BigTextStyleInformation(n.body ?? ''),
+          styleInformation: style,
         ),
       ),
       payload: jsonEncode(m.data),

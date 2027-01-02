@@ -2,7 +2,7 @@ name: scoreline
 description: "ScoreMate - football live scores, alerts, tables and news."
 publish_to: "none"
 
-version: 3.4.1+2015
+version: 3.4.2+2016
 
 environment:
   sdk: ">=3.8.0 <4.0.0"
