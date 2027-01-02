@@ -24,6 +24,13 @@ const ALIASES = [
   [/\bwolves\b/g, 'wolverhampton'],
   [/\bnottm\b/g, 'nottingham'],
   [/\bst\b/g, 'saint'],
+  [/\batl\b\.?/g, 'atletico'],
+  [/\bwed\b/g, 'wednesday'],
+  [/\b(psg|paris sg)\b/g, 'paris saint germain'],
+  [/\bb\.\s*(m[oö]nchengladbach|dortmund)/g, 'borussia $1'],
+  [/\bgladbach\b/g, 'borussia monchengladbach'],
+  [/\bqpr\b/g, 'queens park rangers'],
+  [/\bwest brom\b/g, 'west bromwich'],
   [/&/g, 'and'],
 ];
 const STRIP = /\b(fc|afc|cf|sc|fk|sk|ac|cd|sd|ca|ssc|as|us|rc|sv|vfb|vfl|tsg|bsc)\b/g;
