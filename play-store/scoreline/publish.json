@@ -1,6 +1,6 @@
 {
   "package": "com.creatorai.pro",
-  "versionName": "3.4.0",
+  "versionName": "3.4.1",
   "website": "https://genai-creative-suite.lovable.app",
   "track": "production",
   "rollout": 1.0,

@@ -10,6 +10,7 @@ import '../state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import 'alerts_prompt.dart';
+import 'article_screen.dart';
 import 'following_screen.dart';
 import 'leagues_screen.dart';
 import 'match_screen.dart';
@@ -27,6 +28,7 @@ class Shell extends StatefulWidget {
 
 class _ShellState extends State<Shell> with WidgetsBindingObserver {
   StreamSubscription<String>? _taps;
+  StreamSubscription<String>? _linkTaps;
 
   @override
   void initState() {
@@ -40,6 +42,9 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
       _taps = s.openMatchRequests.listen((id) {
         if (mounted) openGameById(context, id);
       });
+      _linkTaps = s.openLinkRequests.listen((url) {
+        if (mounted) openWebPage(context, url, title: 'News');
+      });
       s.startPush().then((_) {
         if (mounted) maybeShowAlertsPrompt(context);
       });
@@ -50,6 +55,7 @@ class _ShellState extends State<Shell> with WidgetsBindingObserver {
   @override
   void dispose() {
     _taps?.cancel();
+    _linkTaps?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }

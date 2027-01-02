@@ -93,6 +93,8 @@ class AppState extends ChangeNotifier {
   /// Tapped notifications that should open a match.
   final _openMatch = StreamController<String>.broadcast();
   Stream<String> get openMatchRequests => _openMatch.stream;
+  final _openLink = StreamController<String>.broadcast();
+  Stream<String> get openLinkRequests => _openLink.stream;
   StreamSubscription<PushTap>? _tapSub;
 
   RemoteSettings get settings => remote.settings;
@@ -160,7 +162,11 @@ class AppState extends ChangeNotifier {
     final ok = await push.init();
     if (!ok) return;
     _tapSub ??= push.taps.listen((t) {
-      if (t.matchId.isNotEmpty) _openMatch.add(t.matchId);
+      if (t.matchId.isNotEmpty) {
+        _openMatch.add(t.matchId);
+      } else if (t.link.startsWith('https://')) {
+        _openLink.add(t.link); // news and admin pushes with a link open it inside the app
+      }
     });
     pushAllowed = await push.permitted;
     notifyListeners();
@@ -506,6 +512,7 @@ class AppState extends ChangeNotifier {
     _billingSub?.cancel();
     _billingEvents.close();
     _openMatch.close();
+    _openLink.close();
     scores.dispose();
     fixtures.dispose();
     super.dispose();

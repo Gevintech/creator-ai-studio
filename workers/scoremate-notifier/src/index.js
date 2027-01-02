@@ -32,6 +32,22 @@ export function apiFetch(env, url, init, fetchImpl = fetch) {
   return fetchImpl(url, init);
 }
 
+/** The newest headline (last 24 h) not sent yet, or null. Larger BBC picture for the notification. */
+export function pickNews(body, sent, now) {
+  const items = body && Array.isArray(body.items) ? body.items : Array.isArray(body) ? body : [];
+  const seen = new Set(sent || []);
+  const fresh = items
+    .filter((n) => n && typeof n.title === 'string' && n.title.trim() && typeof n.link === 'string' && n.link.startsWith('https://'))
+    .filter((n) => !seen.has(n.link))
+    .map((n) => ({ ...n, at: Number(n.ts) * 1000 || 0 }))
+    .filter((n) => !n.at || now - n.at < 24 * 3600 * 1000)
+    .sort((a, b) => b.at - a.at);
+  const n = fresh[0];
+  if (!n) return null;
+  const img = typeof n.image === 'string' && n.image.startsWith('https://') ? n.image.replace(/\/ace\/standard\/\d+\//, '/ace/standard/976/') : '';
+  return { title: n.title.trim(), body: String(n.description || '').trim().slice(0, 240), link: n.link, image: img };
+}
+
 /** Calls the backup feed Worker, through its service binding (FEED) when there is one. */
 export function feedFetch(env, url, fetchImpl = fetch) {
   const init = { headers: { accept: 'application/json' } };
@@ -109,6 +125,19 @@ export async function check(env, fetchImpl = fetch) {
       const items = Object.values(log);
       const goals = items.filter((e) => e && /goal/i.test(String(e.kind || e.title || ''))).length;
       out.today = `${items.length} notifications sent today (${goals} goal alerts)`;
+      const who = (e) => {
+        const to = String(e.to || e.topic || '');
+        if (!to) return '';
+        if (to === 'all') return 'everyone';
+        if (to === 'news') return 'everyone with news on';
+        if (to.includes('featured_')) return 'everyone (big match) + followers';
+        return 'followers of the teams/match only';
+      };
+      out.recent = items
+        .filter((e) => e && e.at)
+        .sort((a, b) => b.at - a.at)
+        .slice(0, 12)
+        .map((e) => `${new Date(e.at).toISOString().slice(11, 16)} UTC · ${e.ok === false ? 'FAILED · ' : ''}${String(e.title || e.kind || '').slice(0, 70)}${who(e) ? ` → ${who(e)}` : ''}`);
     } catch {}
   } catch (e) {
     out.database = 'Database failed: ' + String(e.message || e);
@@ -267,7 +296,7 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
           tag: `match_${a.matchId}`,
           ttlSeconds: a.kind === 'ft' ? 3600 : 600,
         });
-        await doSend(payload, { kind: a.kind, matchId: a.matchId, title: a.title, body: a.body });
+        await doSend(payload, { kind: a.kind, matchId: a.matchId, title: a.title, body: a.body, to: topics.join(' | ').slice(0, 300) });
       }
       // Once a day at the admin's hour: today's big-league games that haven't started.
       next.digestDay = state && state.digestDay;
@@ -282,11 +311,56 @@ export async function runOnce(env, fetchImpl = fetch, now = Date.now()) {
           if (d) {
             await doSend(
               buildMessage({ topics: ['featured_start'], title: d.title, body: d.body, data: { kind: 'digest' }, tag: `digest_${today}`, ttlSeconds: 6 * 3600 }),
-              { kind: 'digest', title: d.title, body: d.body },
+              { kind: 'digest', title: d.title, body: d.body, to: 'featured_start' },
             );
           }
         } catch (e) {
           log({ kind: 'digest', ok: false, error: String(e.message || e).slice(0, 200) });
+        }
+      }
+      // Automatic news: the newest headline not sent yet, at most newsPushPerDay a day,
+      // 3 hours apart, 07:00-21:00 UTC, checked every 15 minutes.
+      const news = (next.news = { ...((state && state.news) || {}) });
+      const newsDay = dayKey(now);
+      const perDay = Number.isInteger(cfg.newsPushPerDay) ? Math.min(Math.max(cfg.newsPushPerDay, 0), 10) : 3;
+      const hourNow = new Date(now).getUTCHours();
+      if (news.day !== newsDay) Object.assign(news, { day: newsDay, count: 0 });
+      if (
+        cfg.newsEnabled !== false &&
+        cfg.newsPushEnabled !== false &&
+        perDay > 0 &&
+        news.count < perDay &&
+        hourNow >= 7 &&
+        hourNow < 21 &&
+        now - (news.lastSent || 0) >= 3 * 3600 * 1000 &&
+        now - (news.checked || 0) >= 15 * 60 * 1000 &&
+        status.sent <= 15
+      ) {
+        news.checked = now;
+        try {
+          const r = await apiFetch(env, `${api}/news`, { headers: { accept: 'application/json' } }, fetchImpl);
+          const pick = r.ok ? pickNews(await r.json(), list(news.sent), now) : null;
+          if (pick) {
+            const ok = await doSend(
+              buildMessage({
+                topics: ['news'],
+                title: `📰 ${pick.title}`.slice(0, 120),
+                body: pick.body,
+                data: { kind: 'news', link: pick.link },
+                tag: 'news',
+                ttlSeconds: 6 * 3600,
+                image: pick.image || undefined,
+              }),
+              { kind: 'news', title: pick.title, body: pick.body, to: 'news' },
+            );
+            if (ok) {
+              news.count++;
+              news.lastSent = now;
+            }
+            news.sent = [pick.link, ...list(news.sent)].slice(0, 40);
+          }
+        } catch (e) {
+          status.news = `News check failed: ${String(e.message || e).slice(0, 120)}`;
         }
       }
       // Fixtures and crests: one competition per run, each refreshed every 3 hours,
@@ -439,12 +513,12 @@ export default {
     }
     if (url.pathname === '/check') {
       const r = await check(env);
-      const row = (k, v) => `<p><b>${k}</b><br>${String(v ?? '').replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c])}</p>`;
+      const row = (k, v) => `<p style="white-space:pre-line"><b>${k}</b><br>${String(v ?? '').replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' })[c])}</p>`;
       const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>ScoreMate notifier check</title>
 <body style="font-family:sans-serif;background:#0a0e13;color:#e9eef3;padding:18px;line-height:1.4">
 <h2 style="color:${r.ok ? '#c6ff3d' : '#ffb020'}">${r.ok ? 'Notifier is set up' : 'Notifier needs a fix'}</h2>
 ${row('1. Key', r.key)}${r.project ? row('Project', r.project) : ''}${r.google ? row('2. Google', r.google) : ''}${r.database ? row('3. Database', r.database) : ''}${r.api ? row('4. Football API', r.api) : ''}
-${r.database.startsWith('OK') ? row('Last run', r.lastRun || 'not yet (runs every minute)') + (r.lastStats ? row('Last run found', r.lastStats) : '') + (r.today ? row('Today', r.today) : '') + (r.lastError ? row('Last error', r.lastError) : '') : ''}</body>`;
+${r.database.startsWith('OK') ? row('Last run', r.lastRun || 'not yet (runs every minute)') + (r.lastStats ? row('Last run found', r.lastStats) : '') + (r.today ? row('Today', r.today) : '') + (r.recent && r.recent.length ? row('Recent (newest first)', r.recent.join('\n')) : '') + (r.lastError ? row('Last error', r.lastError) : '') : ''}</body>`;
       return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' } });
     }
     return new Response(JSON.stringify({ service: 'scoremate-notifier', ok: true, check: '/check' }), {

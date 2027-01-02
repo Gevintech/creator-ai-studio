@@ -361,3 +361,20 @@ test('fixtures: rounds with exact UTC kick-off, crests by team name, stale pick'
   assert.deepEqual(pub.leagues.EnglandPremierLeague.events.map((e) => e.id), ['1', '2', '3']);
   assert.equal(pub.leagueBadges.EnglandPremierLeague, 'https://x/epl.png');
 });
+
+test('news push: newest unsent headline from the last day, bigger picture', async () => {
+  const { pickNews } = await import('../src/index.js');
+  const now = Date.UTC(2027, 0, 2, 12);
+  const body = {
+    items: [
+      { title: 'Old', link: 'https://bbc.co.uk/a', ts: String((now - 30 * 3600 * 1000) / 1000) },
+      { title: 'Newest', link: 'https://bbc.co.uk/b', description: 'Big story', image: 'https://ichef.bbci.co.uk/ace/standard/240/x.jpg', ts: String((now - 3600 * 1000) / 1000) },
+      { title: 'Earlier', link: 'https://bbc.co.uk/c', ts: String((now - 7200 * 1000) / 1000) },
+    ],
+  };
+  const p = pickNews(body, [], now);
+  assert.equal(p.title, 'Newest');
+  assert.equal(p.image, 'https://ichef.bbci.co.uk/ace/standard/976/x.jpg');
+  assert.equal(pickNews(body, ['https://bbc.co.uk/b'], now).title, 'Earlier');
+  assert.equal(pickNews(body, ['https://bbc.co.uk/b', 'https://bbc.co.uk/c'], now), null);
+});
